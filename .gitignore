@@ -1,0 +1,6 @@
+/build/
+/.agent-local/
+/evidence/
+/web/dist/
+/node_modules/
+.DS_Store
