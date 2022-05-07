@@ -1,3 +1,7 @@
+export GOCACHE := $(CURDIR)/build/go-cache
+export GOTOOLCHAIN := local
+export GOTELEMETRY := off
+
 .PHONY: bootstrap doctor build test
 bootstrap: doctor
 doctor:
