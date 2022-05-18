@@ -1,0 +1,204 @@
+package poker
+
+import (
+	"context"
+	"fmt"
+	"math"
+)
+
+type TrainConfig struct {
+	Seed  uint64
+	Hands int
+}
+
+type trainingDecision struct {
+	features Features
+	choices  []Candidate
+	probs    []float64
+	picked   int
+}
+
+func MatchSetup(profile Profile, stacks []Chips, button int) Setup {
+	stakes := StandardStakes
+	if profile.Forced == Blinds {
+		stakes.Ante = 0
+	}
+	return Setup{profile.ID, stacks, button, stakes}
+}
+
+func Train(ctx context.Context, conf TrainConfig) (Model, error) {
+	if conf.Hands < 1 || conf.Hands > 1_000_000 {
+		return Model{}, fmt.Errorf("invalid hands per profile")
+	}
+	model := Model{"riverglass-policy-v1", conf.Seed, conf.Hands, make(map[string]Head, len(profiles))}
+	for pi, p := range profiles {
+		random := newRNG(conf.Seed ^ uint64(pi+1)*0x517cc1b727220a95)
+		var head Head
+		for i := range head.Weights {
+			for j := range head.Weights[i] {
+				head.Weights[i][j] = .08 * random.NormFloat64()
+			}
+		}
+		for hand := range conf.Hands {
+			if hand%64 == 0 {
+				if err := ctx.Err(); err != nil {
+					return Model{}, err
+				}
+			}
+			stack := Chips(50)
+			if hand%9 == 0 {
+				stack = 8
+			}
+			stacks := []Chips{stack, stack}
+			if hand%7 == 0 {
+				stacks = append(stacks, stack)
+			}
+			h, err := NewHand(MatchSetup(p, stacks, hand%len(stacks)), random.Uint64())
+			if err != nil {
+				return Model{}, err
+			}
+			learner := (hand / len(stacks)) % len(stacks)
+			trace := make([]trainingDecision, 0, 16)
+			style := [...]Style{Standard, Pressure, Conservative}[hand%3]
+			for steps := 0; h.phase != Complete; steps++ {
+				if steps >= 250 {
+					return Model{}, fmt.Errorf("training hand exceeded action limit")
+				}
+				i := h.actor
+				v := h.Observe(i)
+				coin := random.Float64()
+				a := Action{}
+				if i == learner {
+					choices := Choices(v)
+					opponent := (i + 1) % len(stacks)
+					history := PublicTendencies(v, opponent)
+					f := PolicyFeatures(v, history)
+					probs := probabilities(head, choices, f)
+					picked := selectAction(probs, coin)
+					trace = append(trace, trainingDecision{f, choices, probs, picked})
+					a = choices[picked].Action
+				} else {
+					a = Baseline(v, style, coin)
+				}
+				if err := h.Apply(i, a); err != nil {
+					return Model{}, fmt.Errorf("training %s hand %d: %w", p.ID, hand, err)
+				}
+			}
+			unit := h.setup.Stakes.Big
+			if p.Limit == FixedLimit {
+				unit *= 2
+			}
+			reward := float64(h.seats[learner].stack-stack) / float64(unit)
+			rate := .037 / math.Sqrt(1+float64(hand)/3500)
+			for _, d := range trace {
+				error := min(8, max(-8, reward-dot(head.Value, d.features)))
+				for j, f := range d.features {
+					head.Value[j] = min(25, max(-25, head.Value[j]+rate*.3*error*f))
+					for k, choice := range d.choices {
+						gradient := -d.probs[k]
+						if k == d.picked {
+							gradient++
+						}
+						old := head.Weights[choice.Class][j]
+						head.Weights[choice.Class][j] = min(25, max(-25, old+rate*error*f*gradient))
+					}
+				}
+				head.Updates++
+			}
+		}
+		model.Heads[p.ID] = head
+	}
+	return model, model.Validate()
+}
+
+type ArenaPlan struct {
+	Pairs    int
+	Seed     uint64
+	Opponent Style
+}
+
+type ArenaRow struct {
+	Profile      string `json:"profile"`
+	TrainingSeed uint64 `json:"trainingSeed,string"`
+	DealSeed     uint64 `json:"dealSeed,string"`
+	Pair         int    `json:"pair"`
+	Seat         int    `json:"learnerSeat"`
+	Opponent     Style  `json:"opponent"`
+	Adapted      bool   `json:"adapted"`
+	StackBefore  Chips  `json:"stackBefore"`
+	StackAfter   Chips  `json:"stackAfter"`
+	Unit         Chips  `json:"unitChips"`
+	Decisions    int    `json:"decisions"`
+	ProfileHead  string `json:"profileHead"`
+}
+
+func Arena(ctx context.Context, model Model, plan ArenaPlan, adapted bool, emit func(ArenaRow) error) error {
+	if err := model.Validate(); err != nil {
+		return err
+	}
+	if plan.Pairs < 1 || plan.Pairs > 1_000_000 ||
+		plan.Opponent != Standard && plan.Opponent != Conservative && plan.Opponent != Pressure {
+		return fmt.Errorf("invalid arena plan")
+	}
+	for pi, p := range profiles {
+		deals := newRNG(plan.Seed ^ uint64(pi)*0xbf58476d1ce4e5b9)
+		var prior [2]Tendencies
+		for pair := range plan.Pairs {
+			if pair%32 == 0 {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+			}
+			dealSeed := deals.Uint64()
+			for learner := range 2 {
+				const stack Chips = 60
+				botRandom := newRNG(dealSeed ^ 0xc3a5c85c97cb3127)
+				h, err := NewHand(MatchSetup(p, []Chips{stack, stack}, pair%2), dealSeed)
+				if err != nil {
+					return err
+				}
+				history := Tendencies{}
+				if adapted {
+					history = prior[learner]
+				}
+				for n := 0; h.phase != Complete; n++ {
+					if n >= 250 {
+						return fmt.Errorf("arena hand exceeded action limit")
+					}
+					i := h.actor
+					v := h.Observe(i)
+					a := Action{}
+					coin := botRandom.Float64()
+					if i == learner {
+						a, err = model.Act(v, history, coin)
+						if err != nil {
+							return err
+						}
+					} else {
+						style := plan.Opponent
+						a = Baseline(v, style, coin)
+					}
+					if err := h.Apply(i, a); err != nil {
+						return fmt.Errorf("arena %s pair %d: %w", p.ID, pair, err)
+					}
+				}
+				next := PublicTendencies(h.Observe(-1), 1-learner)
+				history.FacedBet = history.FacedBet*15/16 + next.FacedBet
+				history.Folds = history.Folds*15/16 + next.Folds
+				history.Bets = history.Bets*15/16 + next.Bets
+				history.Draws = history.Draws*15/16 + next.Draws
+				history.Drawn = history.Drawn*15/16 + next.Drawn
+				prior[learner] = history
+				unit := h.setup.Stakes.Big
+				if p.Limit == FixedLimit {
+					unit *= 2
+				}
+				if err := emit(ArenaRow{p.ID, model.Seed, dealSeed, pair, learner, plan.Opponent, adapted,
+					stack, h.seats[learner].stack, unit, len(h.decisions), p.ID}); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
