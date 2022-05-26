@@ -1,0 +1,106 @@
+package workbench
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"riverglass/poker"
+)
+
+func exchange(t *testing.T, h http.Handler, method, path, token string, body any, status int, result any) {
+	t.Helper()
+	var raw []byte
+	if body != nil {
+		raw, _ = json.Marshal(body)
+	}
+	req := httptest.NewRequest(method, path, bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != status {
+		t.Fatalf("%s %s returned %d want %d: %s", method, path, rec.Code, status, rec.Body.String())
+	}
+	if result != nil {
+		if err := json.Unmarshal(rec.Body.Bytes(), result); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestRoomRecoveryPrivacyAndConcurrentVersion(t *testing.T) {
+	dir := t.TempDir()
+	store, err := NewTableStore(nil, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("site")) })
+	handler := Handler(store, site)
+	var created RoomState
+	exchange(t, handler, "POST", "/api/rooms", "", Create{"holdem-nl", 2, 2, 60, "play", 0}, 200, &created)
+	if len(created.Invites) != 2 || created.Editor != nil || len(created.View.Seats[1].Hole) != 0 {
+		t.Fatal("invalid room credentials or hidden projection")
+	}
+	host, guest := created.Invites[0].Token, created.Invites[1].Token
+	url := "/api/rooms/" + created.ID
+	exchange(t, handler, "GET", url, "", nil, 404, nil)
+	exchange(t, handler, "GET", url, strings.Repeat("a", 48), nil, 404, nil)
+	var joined RoomState
+	exchange(t, handler, "GET", url, guest, nil, 200, &joined)
+	if joined.View.Viewer != 1 || len(joined.View.Seats[0].Hole) > 0 || len(joined.Invites) > 0 {
+		t.Fatal("join did not isolate guest credential")
+	}
+	exchange(t, handler, "POST", url, guest, Mutation{joined.Version, "act", poker.Action{Move: poker.Call}}, 422, nil)
+	var current RoomState
+	exchange(t, handler, "POST", url, host, Mutation{created.Version, "pause", poker.Action{}}, 200, &current)
+	exchange(t, handler, "POST", url, host, Mutation{created.Version, "resume", poker.Action{}}, 422, nil)
+	restarted, err := NewTableStore(nil, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler = Handler(restarted, site)
+	var resumed RoomState
+	exchange(t, handler, "GET", url, host, nil, 200, &resumed)
+	if resumed.Version != current.Version || !resumed.Paused {
+		t.Fatal("on-disk state did not survive restart")
+	}
+	exchange(t, handler, "POST", url, host, Mutation{resumed.Version, "resume", poker.Action{}}, 200, &current)
+	exchange(t, handler, "POST", url, host, Mutation{current.Version, "act", poker.Action{Move: poker.Fold}}, 200, &current)
+	exchange(t, handler, "GET", url+"/history/0?prefix=0", guest, nil, 200, nil)
+	if current.View.Phase != poker.Complete || current.Editor != nil {
+		t.Fatal("completed room leaked a reconstruction record")
+	}
+	exchange(t, handler, "POST", url, host, Mutation{current.Version, "next", poker.Action{}}, 200, &current)
+	if current.HandNumber != 1 || current.View.Button != 1 || len(current.History) != 1 {
+		t.Fatal("table lifecycle did not advance")
+	}
+}
+
+func TestEditorAndAnalysisRequests(t *testing.T) {
+	store, err := NewTableStore(nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := Handler(store, http.NotFoundHandler())
+	var created RoomState
+	exchange(t, handler, "POST", "/api/rooms", "", Create{"courchevel-hilo-pl", 3, 1, 60, "editor", 11}, 200, &created)
+	if created.Editor == nil || len(created.View.Board) != 1 {
+		t.Fatal("editor missing replay or Courchevel card")
+	}
+	url := "/api/rooms/" + created.ID
+	var ev poker.EVResult
+	exchange(t, handler, "POST", url+"/ev", created.Invites[0].Token,
+		poker.EVOptions{Samples: 32, Seed: 54, Style: poker.ForcedRunout}, 200, &ev)
+	if len(ev.Actions) < 2 {
+		t.Fatal("expected paired legal action returns")
+	}
+	exchange(t, handler, "POST", "/api/replay", "", map[string]any{"replay": created.Editor, "prefix": 500}, 422, nil)
+	exchange(t, handler, "POST", "/api/replay", "", map[string]any{"replay": created.Editor, "prefix": 0, "branch": poker.Action{Move: poker.Call}}, 200, nil)
+	exchange(t, handler, "POST", "/api/equity", "", map[string]any{"typo": 1}, 400, nil)
+}
