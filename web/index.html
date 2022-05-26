@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Riverglass · Poker workbench</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="/" aria-label="Riverglass home">
+      <span class="brand-mark" aria-hidden="true">♠</span><span>Riverglass</span>
+    </a>
+    <nav aria-label="Workbench">
+      <button type="button" data-tab="table" aria-current="page">Table</button>
+      <button type="button" data-tab="equity">Equity</button>
+      <button type="button" data-tab="review">Replay</button>
+    </nav>
+    <span class="environment">Play money</span>
+  </header>
+  <main>
+    <section id="table" aria-labelledby="table-title">
+      <div class="intro">
+        <div>
+          <p class="kicker">Poker workbench</p>
+          <h1 id="table-title">The table</h1>
+        </div>
+        <button type="button" id="new-table" class="quiet">New table</button>
+      </div>
+      <div class="table-layout">
+        <div class="table-column">
+          <section class="surface game">
+            <div class="game-header">
+              <div><h2 id="game-name">Set up a game</h2><p id="game-detail">Choose a variant and take a seat.</p></div>
+              <div id="rotation" aria-label="Rotation"></div>
+            </div>
+            <div class="felt">
+              <div id="seats" class="seats"></div>
+              <div class="center">
+                <div class="pot">POT <strong id="pot">0</strong></div>
+                <div id="board" class="cards board" aria-label="Board"></div>
+                <p id="stage" role="status">Waiting for a deal</p>
+              </div>
+            </div>
+            <div id="actions" class="actions" aria-label="Legal actions"></div>
+          </section>
+          <section id="settlement" class="surface detail" hidden aria-label="Settlement"></section>
+        </div>
+        <aside class="sidebar">
+          <section class="surface detail">
+            <div class="section-title"><h2>Table settings</h2><span id="room-id"></span></div>
+            <form id="lobby">
+              <label>Game<select id="game" name="game" required></select></label>
+              <div class="fields">
+                <label>Seats<input name="seats" type="number" min="2" max="10" value="2" required></label>
+                <label>Starting stack<input name="stack" type="number" min="2" max="100000" value="80" required></label>
+              </div>
+              <div class="fields">
+                <label>Mode<select name="mode"><option value="play">Play</option><option value="editor">Manual editor</option></select></label>
+                <label>Human seats<input name="humans" type="number" min="1" max="10" value="1" required></label>
+              </div>
+              <label id="editor-seed" hidden>Deal seed<input name="seed" inputmode="numeric" value="7" pattern="[0-9]+"></label>
+              <button type="submit" class="primary">Deal a hand</button>
+            </form>
+            <div id="room-controls" hidden></div>
+          </section>
+          <section class="surface detail history-panel">
+            <div class="section-title"><h2>Hand history</h2><button id="open-review" class="text-button" type="button">Open replay</button></div>
+            <ol id="history"></ol>
+          </section>
+        </aside>
+      </div>
+    </section>
+    <section id="equity" aria-labelledby="equity-title" hidden>
+      <div class="intro"><div><p class="kicker">Analysis</p><h1 id="equity-title">Equity &amp; action value</h1></div></div>
+      <div class="analysis-layout">
+        <form id="equity-form" class="surface detail">
+          <h2>Showdown scenario</h2>
+          <div class="fields">
+            <label>Profile<select id="equity-game" name="profile" required></select></label>
+            <label>Method<select name="method"><option value="exact">Exact</option><option value="sampled">Sampled</option></select></label>
+          </div>
+          <div class="fields">
+            <label>Board <span>if applicable</span><input name="board" value="2c 4h 6s 8c Td"></label>
+            <label>Known dead cards<input name="dead" placeholder="Jc 9s"></label>
+          </div>
+          <label>Weighted ranges <span>one seat per line, use ; between hands</span>
+            <textarea name="ranges" rows="5" spellcheck="false" required>As Ah @ 3; Ks Kh @ 1
+As Ac @ 2; Qs Qh @ 5</textarea>
+          </label>
+          <label>Stud exposed cards <span>one seat per line</span><textarea name="exposed" rows="2" spellcheck="false"></textarea></label>
+          <div class="fields">
+            <label>Remaining draws<input name="draws" type="number" value="0" min="0" max="3"></label>
+            <label>Samples<input name="samples" type="number" value="10000" min="1" max="100000" required></label>
+          </div>
+          <label class="checkbox"><input name="shared" type="checkbox"> Stud shares its river</label>
+          <div class="button-row"><button type="submit" class="primary">Calculate equity</button><button type="button" id="cancel-equity" class="quiet" hidden>Cancel</button></div>
+        </form>
+        <div class="analysis-results">
+          <section class="surface detail" aria-live="polite">
+            <h2>Showdown equity</h2><div id="equity-result"><p class="muted">Run a scenario to see each seat’s share.</p></div>
+          </section>
+          <section class="surface detail">
+            <h2>Action value</h2>
+            <form id="ev-form">
+              <label>Continuation<select name="style"><option value="balanced">Balanced baseline</option><option value="check-call">Check/call and stand pat</option><option value="conservative">Conservative</option><option value="pressure">Pressure</option></select></label>
+              <button type="submit" class="quiet">Compare current actions</button>
+            </form>
+            <div id="ev-result" aria-live="polite"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+    <section id="review" aria-labelledby="review-title" hidden>
+      <div class="intro"><div><p class="kicker">Hand history</p><h1 id="review-title">Replay</h1></div><button id="export-review" class="quiet" type="button" disabled>Export JSON</button></div>
+      <div class="analysis-layout">
+        <form id="history-form" class="surface detail">
+          <h2>Table hands</h2>
+          <label>Hand<select name="hand" id="hand-select"></select></label>
+          <label>Decision prefix <span>blank opens the final position</span><input name="prefix" type="number" min="0"></label>
+          <button type="submit" class="primary">Open hand</button>
+        </form>
+        <section class="surface detail">
+          <h2>Position</h2>
+          <div id="replay-result" aria-live="polite"><p class="muted">Complete a hand to open it here.</p></div>
+        </section>
+        <form id="branch-form" class="surface detail">
+          <h2>Branch an editor record</h2>
+          <label>Editor replay JSON<textarea name="record" rows="6" spellcheck="false" required></textarea></label>
+          <div class="fields">
+            <label>Prefix<input name="prefix" type="number" min="0" value="0" required></label>
+            <label>Alternative action <span>optional JSON</span><input name="branch" placeholder='{"move":"call"}'></label>
+          </div>
+          <button type="submit" class="quiet">Open branch</button>
+        </form>
+      </div>
+    </section>
+    <p id="notice" role="status" hidden></p>
+  </main>
+</body>
+</html>
