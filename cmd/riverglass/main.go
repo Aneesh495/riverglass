@@ -12,6 +12,7 @@ import (
 
 	"riverglass/internal/artifact"
 	"riverglass/poker"
+	"riverglass/smallgame"
 )
 
 func main() {
@@ -106,6 +107,17 @@ func run(ctx context.Context, args []string) error {
 			return err
 		}
 		return printJSON(h.Observe(*viewer))
+	case "solve-small":
+		fs := flag.NewFlagSet("solve-small", flag.ContinueOnError)
+		rounds := fs.Int("iterations", 25000, "regret-matching iterations per game")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		results, err := smallgame.Solve(ctx, *rounds)
+		if err != nil {
+			return err
+		}
+		return printJSON(results)
 	case "serve":
 		return serve(ctx, args[1:])
 	case "demo":
