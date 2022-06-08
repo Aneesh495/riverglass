@@ -1,0 +1,9 @@
+{
+  "profile": "holdem-nl",
+  "board": ["2c", "4h", "6s", "8c", "Td"],
+  "dead": [],
+  "seats": [
+    {"range": [{"cards": ["As", "Ah"], "weight": 3}, {"cards": ["Ks", "Kh"], "weight": 1}]},
+    {"range": [{"cards": ["As", "Ac"], "weight": 2}, {"cards": ["Qs", "Qh"], "weight": 5}]}
+  ]
+}

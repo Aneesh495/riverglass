@@ -1,0 +1,9 @@
+{
+  "profile": "razz-fl",
+  "board": [],
+  "dead": [],
+  "seats": [
+    {"exposed": ["3s", "4s", "9s", "Js"], "range": [{"cards": ["As", "2s", "5s"], "weight": 1}]},
+    {"exposed": ["3h", "4h", "9h", "Jh"], "range": [{"cards": ["Ah", "2h", "6h"], "weight": 1}]}
+  ]
+}
