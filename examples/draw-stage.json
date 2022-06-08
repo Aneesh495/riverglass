@@ -1,0 +1,10 @@
+{
+  "profile": "badeucy-fl",
+  "board": [],
+  "dead": [],
+  "drawsRemaining": 2,
+  "seats": [
+    {"range": [{"cards": ["As", "2d", "5h", "Jh", "Qc"], "weight": 1}]},
+    {"range": [{"cards": ["Ah", "3h", "5s", "6d", "8c"], "weight": 1}]}
+  ]
+}

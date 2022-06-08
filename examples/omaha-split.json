@@ -1,0 +1,9 @@
+{
+  "profile": "omaha4-hilo-pl",
+  "board": ["3s", "4d", "8h", "Kd", "Qc"],
+  "dead": [],
+  "seats": [
+    {"range": [{"cards": ["Ac", "2c", "Js", "Jd"], "weight": 1}]},
+    {"range": [{"cards": ["Ks", "Kh", "2d", "9d"], "weight": 1}]}
+  ]
+}
