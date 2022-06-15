@@ -18,4 +18,4 @@ Adapted and unadapted runs use the same deals and the same checkpoint. Adaptatio
 
 ## Compute and storage
 
-Use local CPU only. Go's cache and all generated files remain within the project. Write each arena row as JSON Lines for streaming inspection. Cap prospective project storage at 5 GB and stop before the machine reaches 400 GB used. No acquisition, cloud account or paid hardware is required. Run the bounded diagnostic before the arena and retain test errors or interrupted output explicitly.
+Use local CPU only. Go's cache and all generated files remain within the project. Write each arena row as JSON Lines for streaming inspection. Cap prospective project storage at 5 GB, keep build outputs in one cache, and require sufficient available disk space for the planned growth. No acquisition, cloud account or paid hardware is required. Run the bounded diagnostic before the arena and retain test errors or interrupted output explicitly.

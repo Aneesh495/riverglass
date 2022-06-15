@@ -5,7 +5,6 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PROJECT_CEILING = 5_000_000_000
-DEVICE_CEILING = 400_000_000_000
 
 def usage(root):
     total = 0
@@ -25,7 +24,9 @@ if __name__ == "__main__":
         raise SystemExit("expected a nonnegative growth bound")
     root = pathlib.Path(os.environ.get("RIVERGLASS_STORAGE_ROOT", ROOT)).resolve()
     project = usage(root)
-    device = shutil.disk_usage(root).used
-    print(f"project={project} device_used={device} growth_bound={growth}")
-    if project + growth > PROJECT_CEILING or device + growth > DEVICE_CEILING:
-        raise SystemExit("project or device storage ceiling reached")
+    disk = shutil.disk_usage(root)
+    print(f"project={project} device_used={disk.used} device_free={disk.free} growth_bound={growth}")
+    if project + growth > PROJECT_CEILING:
+        raise SystemExit("project storage ceiling reached")
+    if growth > disk.free:
+        raise SystemExit("insufficient available storage for the requested growth bound")
