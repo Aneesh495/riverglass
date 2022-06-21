@@ -5,7 +5,7 @@
 - The native engine completed hands on all 27 individual profiles during transition tests. The exhaustive run compared 2,598,960 standard and 376,992 Short Deck five-card hands with a sort-based reference and checked 253,531 state transitions.
 - The workbench in Chrome dealt No-limit Hold’em against a learned head, calculated the three-outcome weighted equity example, simulated 360 paired action continuations, showed a fold settlement and refund, replayed the saved hand, and reconnected after reload.
 - HTTP contract tests exercised separate private credentials, stale writes, pause and resume, persistence across server reconstruction, a Courchevel editor branch and action EV.
-- A 48-hand 8-Game walkthrough switched every six hands. It recorded five 2–7 discard decisions and 156 exposed stud cards. That run did not produce an Omaha Hi/Lo side pot. Separate accounting tests exercised split side pots.
+- The walkthroughs complete 48 hands of 8-Game, 30 of H.O.R.S.E. and 30 of Dealer’s Choice. In 8-Game hand 13, the short stack won 54 chips from the 108-chip main pot. The 28-chip side pot split between the other two seats. An independent Omaha rank and chip audit reproduced both awards.
 - The bounded small-game tests passed for Kuhn, a public split game, an exposed-card game and a private-draw game. Kuhn’s check used the analytic value and best-response enumeration across pure strategies.
 
 ## Requirement index
@@ -28,7 +28,7 @@
 | G14 | Failed | 162,000 matched hands with 6,000 per profile. Two profiles passed the profile margin. Many profiles fell short. |
 | G15 | Unverified | Public tendency features and toggled arena support exist. Held-out style, drift and degradation studies remain. |
 | G16 | Unverified | Browser Hold’em and HTTP private-room flows passed. Complete browser coverage by profile. |
-| G17 | Unverified | The 48-hand 8-Game walkthrough passed the rotation sequence. Additional full rotations and the integrated side pot remain. |
+| G17 | Unverified | All three rotations complete in the CLI, including an independent Omaha Hi/Lo side-pot audit in 8-Game. Interactive mixed-table checks remain. |
 | G18 | Unverified | Workbench, replay editor and scenario forms exist. Complete arbitrary legal position input and browser coverage for stud and draw. |
 | G19 | Unverified | Versioned mutations, bounded analysis and restart tests exist. Measure latency, constrained viewports and load. |
 | G20 | Unverified | Replay rejects an altered actor and checkpoint validation rejects a missing head. The source-bound evidence verifier and semantic negative-control suite remain. |

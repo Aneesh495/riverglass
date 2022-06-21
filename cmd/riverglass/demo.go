@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"slices"
 
 	"riverglass/internal/artifact"
 	"riverglass/poker"
@@ -14,6 +15,7 @@ type demoHand struct {
 	Leg    int          `json:"leg"`
 	Orbit  int          `json:"offset"`
 	Head   string       `json:"modelHead"`
+	Play   string       `json:"play"`
 	Replay poker.Replay `json:"replay"`
 	View   poker.View   `json:"view"`
 }
@@ -43,6 +45,9 @@ func demo(ctx context.Context, args []string) error {
 		return fmt.Errorf("unknown rotation %q", *rotationID)
 	}
 	stacks := []poker.Chips{4000, 4000, 4000}
+	if rotation.ID == "8-game" {
+		stacks[0] = 54
+	}
 	history := []demoHand{}
 	for number := range rotation.Hands * len(rotation.Legs) {
 		if err := ctx.Err(); err != nil {
@@ -52,28 +57,18 @@ func demo(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		h, err := poker.NewHand(poker.MatchSetup(p, stacks, number%len(stacks)), uint64(12739+number*89021))
-		if err != nil {
-			return err
+		setup := poker.MatchSetup(p, stacks, number%len(stacks))
+		seed := uint64(12739 + number*89021)
+		play := "learned"
+		var h *poker.Hand
+		if rotation.ID == "8-game" && leg == 2 && offset == 0 {
+			h, err = splitPotHand(ctx, setup, seed)
+			play = "scripted-split-pot"
+		} else {
+			h, err = learnedHand(ctx, setup, seed, number, m)
 		}
-		for n := 0; n < poker.MaxDecisions; n++ {
-			v := h.Observe(-1)
-			if v.Phase == poker.Complete {
-				break
-			}
-			actor := h.Observe(v.Actor)
-			// Scale down the aggression in the walkthrough so all seats
-			// retain their stack and one full orbit can be inspected.
-			a, err := m.Act(actor, poker.Tendencies{}, float64((421*number+173*n)%997)/997)
-			if err != nil {
-				return err
-			}
-			if a.Move == poker.Raise && a.To > 8 {
-				a = poker.DefaultAction(actor)
-			}
-			if err := h.Apply(v.Actor, a); err != nil {
-				return err
-			}
+		if err != nil {
+			return fmt.Errorf("%s hand %d: %w", rotation.ID, number+1, err)
 		}
 		r, done := h.Replay()
 		if !done {
@@ -83,7 +78,73 @@ func demo(ctx context.Context, args []string) error {
 		for i, s := range after.Seats {
 			stacks[i] = s.Stack
 		}
-		history = append(history, demoHand{number, leg, offset, p.ID, r, after})
+		history = append(history, demoHand{number, leg, offset, p.ID, play, r, after})
 	}
 	return artifact.WriteJSON(*out, history)
+}
+
+func learnedHand(ctx context.Context, setup poker.Setup, seed uint64, number int, model poker.Model) (*poker.Hand, error) {
+	h, err := poker.NewHand(setup, seed)
+	if err != nil {
+		return nil, err
+	}
+	for n := 0; n < poker.MaxDecisions; n++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		v := h.Observe(-1)
+		if v.Phase == poker.Complete {
+			return h, nil
+		}
+		actor := h.Observe(v.Actor)
+		a, err := model.Act(actor, poker.Tendencies{}, float64((421*number+173*n)%997)/997)
+		if err != nil {
+			return nil, err
+		}
+		// Use small wagers in the walkthrough so the stacks can span an orbit.
+		if a.Move == poker.Raise && a.To > 8 {
+			a = poker.DefaultAction(actor)
+		}
+		if err := h.Apply(v.Actor, a); err != nil {
+			return nil, err
+		}
+	}
+	return nil, fmt.Errorf("walkthrough exceeded action bound")
+}
+
+// Select the first seed in a fixed window with distinct main and side awards
+// and a surviving short stack. This is an illustrative position.
+func splitPotHand(ctx context.Context, setup poker.Setup, seed uint64) (*poker.Hand, error) {
+	for attempt := range 256 {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		h, err := poker.NewHand(setup, seed+uint64(attempt))
+		if err != nil {
+			return nil, err
+		}
+		for step := 0; step < poker.MaxDecisions; step++ {
+			public := h.Observe(-1)
+			if public.Phase == poker.Complete {
+				pots := public.Settlement.Pots
+				hasSplit := len(pots) > 1 &&
+					public.Seats[0].Committed == setup.Stacks[0] &&
+					len(pots[0].SplitWinners) > 0 && len(pots[1].SplitWinners) > 0 &&
+					!slices.Equal(pots[0].PrimaryWinners, pots[0].SplitWinners)
+				if hasSplit && public.Seats[0].Stack >= 30 {
+					return h, nil
+				}
+				break
+			}
+			actor := h.Observe(public.Actor)
+			action := poker.DefaultAction(actor)
+			if slices.Contains(actor.Legal.Moves, poker.Raise) {
+				action = poker.Action{Move: poker.Raise, To: actor.Legal.MinTo}
+			}
+			if err := h.Apply(public.Actor, action); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return nil, fmt.Errorf("no split side-pot walkthrough matched the fixed seed window")
 }
