@@ -7,6 +7,9 @@ BIN := build/riverglass
 GO_SOURCES := $(shell find cmd poker internal smallgame -name '*.go')
 MODEL ?= build/model.json
 REPLAY ?=
+PROFILE ?= diagnostic
+RUN_ID ?=
+EVIDENCE ?=
 
 .PHONY: bootstrap doctor build test data demo bench stress docs acceptance verify release web serve variants rules-check equity-check solve-small train arena replay poker-demo vet
 bootstrap: doctor build
@@ -60,6 +63,10 @@ bench: arena solve-small
 stress: rules-check
 docs:
 	@echo "Documentation is available in docs/; diagram and link checks are pending."
-acceptance verify release:
-	@echo "The full evidence pipeline and release remain pending. See docs/BUILD_STATUS.md."
+acceptance: build
+	python3 -B scripts/campaign.py --run-id "$(RUN_ID)" --profile "$(PROFILE)"
+verify: $(BIN)
+	python3 -B scripts/verify_evidence.py --expected "$$(git rev-parse HEAD)" --bundle "$(EVIDENCE)"
+release:
+	@echo "Release requires a passing full evidence campaign."
 	@false

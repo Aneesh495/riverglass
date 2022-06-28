@@ -64,6 +64,9 @@ def audit_side_pot(view, stacks):
         raise ValueError("invalid or duplicate cards")
     values = [omaha_hilo(seat["hole"], board) for seat in seats]
     committed = [seat["committed"] for seat in seats]
+    if any(type(n) is not int or n < 0 or n > min(10_000, stack)
+           for n, stack in zip(committed, stacks, strict=True)):
+        raise ValueError("out-of-bounds split-pot contribution")
     expected = {"pots": [], "paid": [0] * 3, "refund": [0] * 3}
     for chip in range(1, max(committed) + 1):
         tier = [i for i, count in enumerate(committed) if count >= chip]
