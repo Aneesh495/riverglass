@@ -1,0 +1,51 @@
+import hashlib
+import json
+import pathlib
+
+SCHEMA = "riverglass-evidence-1"
+PROFILE_SETTINGS = {
+    "diagnostic": {"trainingHands": 50, "pairs": 10},
+    "full": {"trainingHands": 10000, "pairs": 1000},
+}
+SEEDS = (1301, 1307, 1319)
+
+
+def dump(path, data):
+    path.write_text(json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n")
+
+
+def reject_constant(value):
+    raise ValueError(f"nonfinite JSON number {value}")
+
+
+def decode(text):
+    return json.loads(text, parse_constant=reject_constant)
+
+
+def read(path):
+    if path.is_symlink() or path.stat().st_size > 8_000_000:
+        raise ValueError(f"unsupported evidence input {path.name}")
+    return decode(path.read_text())
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def inventory(directory):
+    files = {}
+    for path in sorted(directory.iterdir()):
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"unsupported bundle entry {path.name}")
+        if path.name == "MANIFEST.json":
+            continue
+        size = path.stat().st_size
+        if size > 25_000_000:
+            raise ValueError(f"oversized evidence {path.name}")
+        files[path.name] = {"size": size, "sha256": digest(path)}
+    return files
+
+
+def write_manifest(directory):
+    dump(directory / "MANIFEST.json", {"schema": SCHEMA, "files": inventory(directory)})
