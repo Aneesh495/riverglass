@@ -1,0 +1,35 @@
+name: Full campaign
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: full-campaign-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  campaign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Set up TypeScript
+        run: npm install --prefix build/tools --no-save --package-lock=false typescript@5.9.3
+      - name: Run full campaign from the checked-out source
+        run: |
+          export PATH="$PWD/build/tools/node_modules/.bin:$PATH"
+          make acceptance RUN_ID=full PROFILE=full
+      - name: Retain evidence including failed requirements
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: riverglass-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/
+          retention-days: 3
+          if-no-files-found: error

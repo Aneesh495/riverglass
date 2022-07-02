@@ -99,6 +99,9 @@ def main():
             line = shell(["git", "ls-remote", "origin", "refs/heads/main"])
             if line.split() != [source, "refs/heads/main"]:
                 raise ValueError("full profile requires the verified hosted main revision")
+            binary_info = shell(["go", "version", "-m", str(ENGINE)])
+            if f"vcs.revision={source}" not in binary_info or "vcs.modified=false" not in binary_info:
+                raise ValueError("full profile requires a binary built from the clean hosted revision")
             hosted = source
         dump(out / "SOURCE_INPUTS.json", {"schema": SCHEMA, "commit": source, "hostedMain": hosted,
                                          "tree": shell(["git", "ls-tree", "-r", source])})

@@ -28,5 +28,8 @@ jobs:
         run: |
           export PATH="$PWD/build/tools/node_modules/.bin:$PATH"
           make build test vet
-      - name: Exercise the engine and analyzer
-        run: make rules-check equity-check solve-small poker-demo
+      - name: Verify a bounded campaign
+        run: |
+          export PATH="$PWD/build/tools/node_modules/.bin:$PATH"
+          make acceptance RUN_ID=ci-diagnostic PROFILE=diagnostic
+          make verify EVIDENCE=evidence/ci-diagnostic
