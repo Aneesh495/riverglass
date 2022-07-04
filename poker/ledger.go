@@ -59,7 +59,18 @@ func Settle(contrib []Chips, folded []bool, values []HandValue, button int) (Set
 		if len(eligible) == 0 {
 			return Settlement{}, fmt.Errorf("no eligible winner at %d", level)
 		}
-		pot := Pot{Amount: unit * Chips(len(paid)), Eligible: eligible, Awards: make([]Chips, n)}
+		amount := unit * Chips(len(paid))
+		// A folded seat can change the contribution tier without changing who
+		// may win. Apply split and odd-chip rules once to that common pot.
+		if count := len(out.Pots); count > 0 && slices.Equal(out.Pots[count-1].Eligible, eligible) {
+			out.Pots[count-1].Amount += amount
+		} else {
+			out.Pots = append(out.Pots, Pot{Amount: amount, Eligible: eligible, Awards: make([]Chips, n)})
+		}
+	}
+	for j := range out.Pots {
+		pot := &out.Pots[j]
+		eligible := pot.Eligible
 		if len(eligible) == 1 {
 			pot.PrimaryWinners = eligible
 		} else {
@@ -81,7 +92,6 @@ func Settle(contrib []Chips, folded []bool, values []HandValue, button int) (Set
 		for i, gain := range pot.Awards {
 			out.Paid[i] += gain
 		}
-		out.Pots = append(out.Pots, pot)
 	}
 	return out, nil
 }
