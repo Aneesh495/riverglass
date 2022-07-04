@@ -231,3 +231,15 @@ func TestSplitEligibilityAndRefund(t *testing.T) {
 		t.Fatalf("no low plus odd chip: %+v %v", noLow, err)
 	}
 }
+
+func TestFoldedTiersShareOddChipDecision(t *testing.T) {
+	rank := []HandValue{{20, 10}, {10, 20}, {}, {}, {}}
+	result, err := Settle([]Chips{10, 10, 7, 4, 1}, []bool{false, false, true, true, true}, rank, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Pots) != 1 || result.Pots[0].Amount != 32 ||
+		!reflect.DeepEqual(result.Paid, []Chips{16, 16, 0, 0, 0}) {
+		t.Fatalf("folded contributions must not add a second odd-chip split: %+v", result)
+	}
+}
