@@ -134,67 +134,23 @@ func (h *Hand) submitDiscard(i int, indices []int) error {
 }
 
 func (h *Hand) replacements(requested []int) error {
-	for len(requested) > 0 {
-		seat := requested[0]
-		count := 1
-		for count < len(requested) && requested[count] == seat {
-			count++
-		}
-		allowed := 0
-		for _, card := range h.deck {
-			if !h.seats[seat].dropped.contains(card) {
-				allowed++
-			}
-		}
-		if allowed < count {
-			h.deck = append(h.deck, h.muck...)
-			h.muck = nil
-			shuffle(h.rng, h.deck)
-			h.record(Event{Kind: "reshuffle", Seat: -1})
-			return h.assignReplacements(requested)
-		}
-		left := h.deck[:0]
-		for _, card := range h.deck {
-			if count > 0 && !h.seats[seat].dropped.contains(card) {
-				h.seats[seat].hole = append(h.seats[seat].hole, card)
-				requested = requested[1:]
-				count--
-			} else {
-				left = append(left, card)
-			}
-		}
-		h.deck = left
+	if len(requested) == 0 {
+		return nil
 	}
-	return nil
-}
-
-// Augment disjoint assignments if the shuffled stub contains seat exclusions.
-func (h *Hand) assignReplacements(requested []int) error {
-	owner := make([]int, len(h.deck))
-	for j := range owner {
-		owner[j] = -1
-	}
-	var assign func(int, []bool) bool
-	assign = func(slot int, seen []bool) bool {
-		for j, card := range h.deck {
-			if seen[j] || h.seats[requested[slot]].dropped.contains(card) {
-				continue
-			}
-			seen[j] = true
-			if owner[j] < 0 || assign(owner[j], seen) {
-				owner[j] = slot
-				return true
-			}
+	stub := h.deck
+	owner, ok := h.replacementPlan(stub, requested)
+	if !ok {
+		stub = append(stub.Clone(), h.muck...)
+		shuffle(h.rng, stub)
+		owner, ok = h.replacementPlan(stub, requested)
+		if !ok {
+			return fmt.Errorf("replacement constraints exhausted for %d cards", len(requested))
 		}
-		return false
+		h.muck = nil
+		h.record(Event{Kind: "reshuffle", Seat: -1})
 	}
-	for slot := range requested {
-		if !assign(slot, make([]bool, len(h.deck))) {
-			return fmt.Errorf("replacement constraints exhausted for seat %d", requested[slot])
-		}
-	}
-	left := h.deck[:0]
-	for j, card := range h.deck {
+	left := stub[:0]
+	for j, card := range stub {
 		if owner[j] < 0 {
 			left = append(left, card)
 		} else {
@@ -204,4 +160,44 @@ func (h *Hand) assignReplacements(requested []int) error {
 	}
 	h.deck = left
 	return nil
+}
+
+// Greedy assignment preserves stub order when no card has to move between
+// seats. The fallback permits earlier slots to move to free a later slot.
+func (h *Hand) replacementPlan(stub Cards, requested []int) ([]int, bool) {
+	if len(requested) > len(stub) {
+		return nil, false
+	}
+	owner := make([]int, len(stub))
+	for j := range owner {
+		owner[j] = -1
+	}
+	var augment func(int, *cardMask) bool
+	augment = func(slot int, seen *cardMask) bool {
+		dropped := h.seats[requested[slot]].dropped
+		for j, card := range stub {
+			if owner[j] == -1 && !(dropped | *seen).contains(card) {
+				owner[j] = slot
+				return true
+			}
+		}
+		for j, card := range stub {
+			if (dropped | *seen).contains(card) {
+				continue
+			}
+			*seen |= 1 << card
+			if augment(owner[j], seen) {
+				owner[j] = slot
+				return true
+			}
+		}
+		return false
+	}
+	for slot := range requested {
+		var seen cardMask
+		if !augment(slot, &seen) {
+			return nil, false
+		}
+	}
+	return owner, true
 }

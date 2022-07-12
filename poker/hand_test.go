@@ -243,3 +243,22 @@ func TestFoldedTiersShareOddChipDecision(t *testing.T) {
 		t.Fatalf("folded contributions must not add a second odd-chip split: %+v", result)
 	}
 }
+
+func TestDrawAssignmentCanReserveUniqueReplacement(t *testing.T) {
+	deck := cards("As 2h 7d")
+	h := &Hand{deck: deck.Clone(), seats: make([]seat, 3)}
+	h.seats[1].dropped = cardMask(1)<<deck[1] | cardMask(1)<<deck[2]
+	h.seats[2].dropped = cardMask(1) << deck[2]
+	if err := h.replacements([]int{0, 1, 2}); err != nil {
+		t.Fatal(err)
+	}
+	want := []Card{deck[2], deck[0], deck[1]}
+	for seat, card := range want {
+		if !slices.Equal(h.seats[seat].hole, Cards{card}) {
+			t.Fatalf("seat %d got %v, want %v", seat, h.seats[seat].hole, card)
+		}
+	}
+	if len(h.events) != 0 || len(h.deck) != 0 {
+		t.Fatal("a feasible stub should not require a reshuffle")
+	}
+}
