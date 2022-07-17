@@ -1,0 +1,14 @@
+digraph riverglass {
+  rankdir=TB;
+  graph [bgcolor="transparent", pad=0.25];
+  node [shape=box, style="rounded,filled", color="#416759", fillcolor="#edf5ee", fontname="Helvetica"];
+  edge [color="#416759", fontname="Helvetica", fontsize=10];
+  "Variant profile" -> "Head lookup" [label="exact profile ID"];
+  "Seat view" -> "Features" [label="visible information"];
+  "Legal actions" -> "Candidates" [label="bounded sizing"];
+  "Features" -> "Action logits" [label="head weights"];
+  "Head lookup" -> "Action logits" [label="checkpoint"];
+  "Candidates" -> "Action logits" [label="mask"];
+  "Action logits" -> "Selected action" [label="sample"];
+  "Terminal reward" -> "Head update" [label="training only"];
+}

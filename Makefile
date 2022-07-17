@@ -40,7 +40,7 @@ serve: build $(MODEL)
 variants: $(BIN)
 	$(BIN) variants
 rules-check: | build/tmp
-	RIVERGLASS_EXHAUSTIVE=1 go test -count=1 -v ./poker -run 'TestFive|TestBadugi|TestLow|TestEachProfile|TestOmaha|TestStreet|TestDraw|TestSplit'
+	RIVERGLASS_EXHAUSTIVE=1 go test -count=1 -v ./poker -run 'TestFive|TestBadugi|TestLow|TestEachProfile|TestOmaha|TestStreet|TestDraw|TestSplit|TestFolded'
 equity-check: $(BIN)
 	go test -count=1 -v ./poker -run 'TestJoint|TestRepresentative|TestIncrement'
 	$(BIN) equity --in examples/weighted-holdem.json
@@ -62,7 +62,7 @@ demo: poker-demo equity-check
 bench: arena solve-small
 stress: rules-check
 docs:
-	@echo "Documentation is available in docs/; diagram and link checks are pending."
+	python3 -B scripts/check_docs.py
 acceptance: build
 	python3 -B scripts/campaign.py --run-id "$(RUN_ID)" --profile "$(PROFILE)"
 verify: $(BIN)

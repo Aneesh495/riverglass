@@ -1,0 +1,13 @@
+digraph riverglass {
+  rankdir=TB;
+  graph [bgcolor="transparent", pad=0.25];
+  node [shape=box, style="rounded,filled", color="#416759", fillcolor="#edf5ee", fontname="Helvetica"];
+  edge [color="#416759", fontname="Helvetica", fontsize=10];
+  "Known cards" -> "Any five" [label="Stud and Hold’em"];
+  "Known cards" -> "Two plus three" [label="Omaha"];
+  "Known cards" -> "Distinct ranks and suits" [label="Badugi"];
+  "Any five" -> "Rank rules" [label="each candidate"];
+  "Two plus three" -> "Rank rules" [label="high and qualified low"];
+  "Distinct ranks and suits" -> "Rank rules" [label="eligible subsets"];
+  "Rank rules" -> "Best score" [label="ordered rank keys"];
+}

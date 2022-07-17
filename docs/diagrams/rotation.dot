@@ -1,0 +1,12 @@
+digraph riverglass {
+  rankdir=TB;
+  graph [bgcolor="transparent", pad=0.25];
+  node [shape=box, style="rounded,filled", color="#416759", fillcolor="#edf5ee", fontname="Helvetica"];
+  edge [color="#416759", fontname="Helvetica", fontsize=10];
+  "Game preset" -> "Leg sequence" [label="ordered variants"];
+  "Completed hand count" -> "Leg index" [label="integer division"];
+  "Leg index" -> "Leg sequence" [label="modulo"];
+  "Leg sequence" -> "Next deal" [label="current profile"];
+  "Finished hand" -> "Next deal" [label="carry stack and advance button"];
+  "Next deal" -> "Completed hand count" [label="increment at finish"];
+}

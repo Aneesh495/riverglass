@@ -1,0 +1,12 @@
+digraph riverglass {
+  rankdir=TB;
+  graph [bgcolor="transparent", pad=0.25];
+  node [shape=box, style="rounded,filled", color="#416759", fillcolor="#edf5ee", fontname="Helvetica"];
+  edge [color="#416759", fontname="Helvetica", fontsize=10];
+  "Game ID" -> "Registry contracts" [label="resolve"];
+  "Rotation ID" -> "Leg lookup" [label="hand index"];
+  "Leg lookup" -> "Registry contracts" [label="profile ID"];
+  "Registry contracts" -> "Dealer" [label="deck and streets"];
+  "Registry contracts" -> "Bet bounds" [label="limits"];
+  "Registry contracts" -> "Evaluator" [label="construction and ranking"];
+}
