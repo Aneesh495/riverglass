@@ -1,0 +1,21 @@
+# Reproduce four execution paths
+
+## Weighted river equity
+
+Run `build/riverglass equity --in examples/weighted-holdem.json`. Each range entry is a two-card selection with a weight. Multiplying the entries' weights gives the joint mass before removing conflicts. The river is fixed and the ace pair overlaps another ace pair. The conflicting pair is removed, leaving three joint states and an exact first-seat share of 20/22. [Engine](../poker/equity.go) · [Known-truth test](../poker/analysis_test.go)
+
+## Mixed 8-Game split
+
+Run `make poker-demo` and open `build/demo-8-game.json`. Every record holds the button, prior stocks, profile ID, bot checkpoint head and projected settled view. Hands 1 to 6 use 2–7 Triple Draw. Hands 13 to 18 use fixed-limit Omaha Hi/Lo. Hand 13 uses a scripted sequence of legal raises with a short stack and an explicitly selected seed. The other 47 hands use variant-routed learned actions with the walkthrough's sizing bound. The main pot contains 108 chips, and the side pot contains 28 chips. The independent Python verifier enumerates two private and three board cards each time it checks the two separate winners. [Walkthrough](../cmd/riverglass/demo.go) · [Award audit](../scripts/audit_poker.py)
+
+## Private room and reconnect
+
+Run `make serve` and create a two-seat table with two human seats. The initial response supplies one invite per human. The guest credential receives the guest's projection and the host controls hand progression. Reloading the page retrieves the current room with the saved browser credential. The server can reconstruct a disk snapshot when restarted with the same room directory. [Room store](../internal/workbench/rooms.go) · [Recovery and privacy test](../internal/workbench/http_test.go)
+
+## Failed replay and recovery
+
+An illegally ordered action aborts the replay with its action index. To inspect a valid prefix in the editor, remove the failing action or choose a prefix before it. Comparison branches start from the same validated history. The verifier's negative-control runner alters an actor in a saved replay, updates the manifest and checks that the real replay command rejects it. [Replay](../poker/replay.go) · [Negative controls](../scripts/negative_controls.py)
+
+## Locally generated evidence
+
+Use a clean checkout. `make acceptance PROFILE=diagnostic RUN_ID=first-check` creates a new evidence directory. `make verify EVIDENCE=evidence/first-check` verifies it against that checkout and its built engine. A stamped full build additionally checks the hosted main revision. Full verification reports failure while release gates remain open. A diagnostic run verifies the evidence functions with a smaller arena. [Campaign writer](../scripts/campaign.py) · [Verifier](../scripts/verify_evidence.py)

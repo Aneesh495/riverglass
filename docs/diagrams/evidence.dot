@@ -1,0 +1,13 @@
+digraph riverglass {
+  rankdir=TB;
+  graph [bgcolor="transparent", pad=0.25];
+  node [shape=box, style="rounded,filled", color="#416759", fillcolor="#edf5ee", fontname="Helvetica"];
+  edge [color="#416759", fontname="Helvetica", fontsize=10];
+  "Trusted source" -> "Campaign" [label="checked commit"];
+  "Campaign" -> "Raw bundle" [label="rows, models and traces"];
+  "Campaign" -> "Summary" [label="grouped statistics"];
+  "Raw bundle" -> "Verifier" [label="independent parsing and replay"];
+  "Summary" -> "Verifier" [label="compare with recomputed values"];
+  "Trusted source" -> "Verifier" [label="commit and tree checks"];
+  "Modified bundle" -> "Verifier" [label="semantic controls"];
+}

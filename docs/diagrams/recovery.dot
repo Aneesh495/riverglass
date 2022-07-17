@@ -1,0 +1,12 @@
+digraph riverglass {
+  rankdir=TB;
+  graph [bgcolor="transparent", pad=0.25];
+  node [shape=box, style="rounded,filled", color="#416759", fillcolor="#edf5ee", fontname="Helvetica"];
+  edge [color="#416759", fontname="Helvetica", fontsize=10];
+  "Accepted action" -> "Tentative hand" [label="version check"];
+  "Tentative hand" -> "Snapshot temp" [label="encode replay"];
+  "Snapshot temp" -> "Snapshot file" [label="sync and rename"];
+  "Snapshot file" -> "Room state" [label="reconstruct"];
+  "Room state" -> "Authorized seat view" [label="credential lookup"];
+  "Snapshot temp" -> "Prior state retained" [label="write failure"];
+}

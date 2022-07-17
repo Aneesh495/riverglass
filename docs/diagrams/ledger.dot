@@ -1,0 +1,13 @@
+digraph riverglass {
+  rankdir=TB;
+  graph [bgcolor="transparent", pad=0.25];
+  node [shape=box, style="rounded,filled", color="#416759", fillcolor="#edf5ee", fontname="Helvetica"];
+  edge [color="#416759", fontname="Helvetica", fontsize=10];
+  "Per-seat commitments" -> "Tiers" [label="ordered chip levels"];
+  "Tiers" -> "Refund" [label="sole contributor"];
+  "Tiers" -> "Eligible pot" [label="other contributors"];
+  "Eligible pot" -> "Primary and low" [label="category and ties"];
+  "Primary and low" -> "Seat award" [label="odd-chip order"];
+  "Refund" -> "End stack" [label="return chips"];
+  "Seat award" -> "End stack" [label="credit"];
+}

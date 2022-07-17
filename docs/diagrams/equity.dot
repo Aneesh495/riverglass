@@ -1,0 +1,12 @@
+digraph riverglass {
+  rankdir=TB;
+  graph [bgcolor="transparent", pad=0.25];
+  node [shape=box, style="rounded,filled", color="#416759", fillcolor="#edf5ee", fontname="Helvetica"];
+  edge [color="#416759", fontname="Helvetica", fontsize=10];
+  "Range entries" -> "Joint choices" [label="product weights"];
+  "Known board and dead cards" -> "Joint choices" [label="blocker mask"];
+  "Joint choices" -> "Feasible choices" [label="enforce card uniqueness"];
+  "Feasible choices" -> "Runouts" [label="exact or sampled"];
+  "Runouts" -> "Rank outcomes" [label="profile evaluator"];
+  "Rank outcomes" -> "Reported shares" [label="weight and interval"];
+}

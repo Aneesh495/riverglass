@@ -1,0 +1,12 @@
+digraph riverglass {
+  rankdir=TB;
+  graph [bgcolor="transparent", pad=0.25];
+  node [shape=box, style="rounded,filled", color="#416759", fillcolor="#edf5ee", fontname="Helvetica"];
+  edge [color="#416759", fontname="Helvetica", fontsize=10];
+  "Private hand state" -> "Seat projection" [label="authorized actor"];
+  "Seat projection" -> "Human or bot" [label="observable cards"];
+  "Private hand state" -> "Public projection" [label="spectator"];
+  "Public projection" -> "Observer" [label="events and exposed cards"];
+  "Private hand state" -> "Reconstruction" [label="authorized editor"];
+  "Reconstruction" -> "Replay branch" [label="seed and decisions"];
+}

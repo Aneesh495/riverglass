@@ -1,0 +1,13 @@
+digraph riverglass {
+  rankdir=TB;
+  graph [bgcolor="transparent", pad=0.25];
+  node [shape=box, style="rounded,filled", color="#416759", fillcolor="#edf5ee", fontname="Helvetica"];
+  edge [color="#416759", fontname="Helvetica", fontsize=10];
+  "Validate setup" -> "Initial deal" [label="shuffle"];
+  "Initial deal" -> "Betting" [label="forced bets"];
+  "Betting" -> "Drawing" [label="draw or discard phase"];
+  "Drawing" -> "Betting" [label="replacement complete"];
+  "Betting" -> "Reveal" [label="next street"];
+  "Reveal" -> "Betting" [label="advance actor"];
+  "Betting" -> "Settlement" [label="showdown or walk"];
+}

@@ -1,0 +1,12 @@
+digraph riverglass {
+  rankdir=TB;
+  graph [bgcolor="transparent", pad=0.25];
+  node [shape=box, style="rounded,filled", color="#416759", fillcolor="#edf5ee", fontname="Helvetica"];
+  edge [color="#416759", fontname="Helvetica", fontsize=10];
+  "Acting seat view" -> "Redeterminized deal" [label="sample latent cards"];
+  "Redeterminized deal" -> "Action branches" [label="paired seed"];
+  "Action branches" -> "Continuation" [label="legal policy actions"];
+  "Continuation" -> "Settlement" [label="stop on terminal"];
+  "Settlement" -> "Incremental EV" [label="ending minus current stack"];
+  "Incremental EV" -> "Fold comparison" [label="paired difference"];
+}
