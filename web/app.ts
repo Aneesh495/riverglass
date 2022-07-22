@@ -82,6 +82,7 @@ function setupFields(): void {
   humans.value = String(Math.min(Number(humans.value), Number(humans.max)));
   humans.disabled = editing;
   element("editor-seed").hidden = !editing;
+  element("editor-deck").hidden = !editing;
 }
 
 function deactivate(): void {
@@ -368,7 +369,8 @@ table.addEventListener("submit", async event => {
   try {
     const created = await request<Room>("/api/rooms", { game: String(data.get("game")), mode,
       seats: Number(data.get("seats")), humans: mode === "editor" ? 1 : Number(data.get("humans")),
-      stack: Number(data.get("stack")), seed: mode === "editor" ? String(data.get("seed") || "0") : "0" });
+      stack: Number(data.get("stack")), seed: mode === "editor" ? String(data.get("seed") || "0") : "0",
+      deckPrefix: mode === "editor" ? cards(String(data.get("deckPrefix") ?? "")) : [] });
     const host = created.invites?.find(invite => invite.seat === 0);
     if (!host) throw new Error("Table opened without a host credential");
     saveCredential({ id: created.id, token: host.token });

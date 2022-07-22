@@ -19,12 +19,13 @@ const maxRooms = 64
 const maxHistory = 128
 
 type Create struct {
-	Game   string      `json:"game"`
-	Seats  int         `json:"seats"`
-	Humans int         `json:"humans"`
-	Stack  poker.Chips `json:"stack"`
-	Mode   string      `json:"mode"`
-	Seed   uint64      `json:"seed,string"`
+	Game       string      `json:"game"`
+	Seats      int         `json:"seats"`
+	Humans     int         `json:"humans"`
+	Stack      poker.Chips `json:"stack"`
+	Mode       string      `json:"mode"`
+	Seed       uint64      `json:"seed,string"`
+	DeckPrefix poker.Cards `json:"deckPrefix,omitempty"`
 }
 
 type Invite struct {
@@ -163,8 +164,8 @@ func (s *TableStore) create(c Create) (RoomState, error) {
 		c.Stack < 2 || c.Stack > 100000 || c.Mode != "play" && c.Mode != "editor" {
 		return RoomState{}, fmt.Errorf("invalid room configuration")
 	}
-	if c.Mode == "editor" && c.Humans != 1 || c.Mode == "play" && c.Seed != 0 {
-		return RoomState{}, fmt.Errorf("only the editor supports a supplied deal seed")
+	if c.Mode == "editor" && c.Humans != 1 || c.Mode == "play" && (c.Seed != 0 || len(c.DeckPrefix) > 0) {
+		return RoomState{}, fmt.Errorf("only the editor supports a supplied deal seed or deck prefix")
 	}
 	p, r, err := resolved(c, 0)
 	if err != nil {
@@ -179,7 +180,10 @@ func (s *TableStore) create(c Create) (RoomState, error) {
 	for i := range stack {
 		stack[i] = c.Stack
 	}
-	h, err := poker.NewHand(poker.MatchSetup(p, stack, 0), seed)
+	setup := poker.MatchSetup(p, stack, 0)
+	setup.DeckPrefix = c.DeckPrefix
+	c.DeckPrefix = nil
+	h, err := poker.NewHand(setup, seed)
 	if err != nil {
 		return RoomState{}, err
 	}

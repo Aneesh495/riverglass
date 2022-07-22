@@ -43,7 +43,7 @@ func TestRoomRecoveryPrivacyAndConcurrentVersion(t *testing.T) {
 	site := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("site")) })
 	handler := Handler(store, site)
 	var created RoomState
-	exchange(t, handler, "POST", "/api/rooms", "", Create{"holdem-nl", 2, 2, 60, "play", 0}, 200, &created)
+	exchange(t, handler, "POST", "/api/rooms", "", Create{Game: "holdem-nl", Seats: 2, Humans: 2, Stack: 60, Mode: "play"}, 200, &created)
 	if len(created.Invites) != 2 || created.Editor != nil || len(created.View.Seats[1].Hole) != 0 {
 		t.Fatal("invalid room credentials or hidden projection")
 	}
@@ -89,7 +89,7 @@ func TestEditorAndAnalysisRequests(t *testing.T) {
 	}
 	handler := Handler(store, http.NotFoundHandler())
 	var created RoomState
-	exchange(t, handler, "POST", "/api/rooms", "", Create{"courchevel-hilo-pl", 3, 1, 60, "editor", 11}, 200, &created)
+	exchange(t, handler, "POST", "/api/rooms", "", Create{Game: "courchevel-hilo-pl", Seats: 3, Humans: 1, Stack: 60, Mode: "editor", Seed: 11}, 200, &created)
 	if created.Editor == nil || len(created.View.Board) != 1 {
 		t.Fatal("editor missing replay or Courchevel card")
 	}
@@ -103,4 +103,30 @@ func TestEditorAndAnalysisRequests(t *testing.T) {
 	exchange(t, handler, "POST", "/api/replay", "", map[string]any{"replay": created.Editor, "prefix": 500}, 422, nil)
 	exchange(t, handler, "POST", "/api/replay", "", map[string]any{"replay": created.Editor, "prefix": 0, "branch": poker.Action{Move: poker.Call}}, 200, nil)
 	exchange(t, handler, "POST", "/api/equity", "", map[string]any{"typo": 1}, 400, nil)
+}
+
+func TestEditorUsesPinnedDealOnlyWhenAuthorized(t *testing.T) {
+	store, err := NewTableStore(nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := Handler(store, http.NotFoundHandler())
+	input := Create{Game: "holdem-nl", Seats: 2, Humans: 1, Stack: 60, Mode: "play"}
+	for _, text := range []string{"As", "Ks", "Ad", "Kd"} {
+		card, err := poker.ParseCard(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		input.DeckPrefix = append(input.DeckPrefix, card)
+	}
+	exchange(t, handler, "POST", "/api/rooms", "", input, 422, nil)
+	input.Mode = "editor"
+	var room RoomState
+	exchange(t, handler, "POST", "/api/rooms", "", input, 200, &room)
+	if room.Editor == nil || room.View.Actor != 0 ||
+		room.View.Seats[0].Hole[0].String() != "Ks" || room.View.Seats[0].Hole[1].String() != "Kd" {
+		t.Fatal("editor did not preserve the specified deal")
+	}
+	input.DeckPrefix[2] = input.DeckPrefix[0]
+	exchange(t, handler, "POST", "/api/rooms", "", input, 422, nil)
 }
