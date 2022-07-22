@@ -75,6 +75,7 @@ func (h *Hand) Replay() (Replay, bool) {
 	}
 	replay := Replay{"riverglass-replay-v1", h.setup, h.seed, make([]Decision, len(h.decisions))}
 	replay.Setup.Stacks = append([]Chips{}, h.setup.Stacks...)
+	replay.Setup.DeckPrefix = h.setup.DeckPrefix.Clone()
 	for i, decision := range h.decisions {
 		decision.Action.Indices = append([]int{}, decision.Action.Indices...)
 		replay.Decisions[i] = decision

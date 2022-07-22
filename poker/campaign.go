@@ -23,7 +23,7 @@ func MatchSetup(profile Profile, stacks []Chips, button int) Setup {
 	if profile.Forced == Blinds {
 		stakes.Ante = 0
 	}
-	return Setup{profile.ID, stacks, button, stakes}
+	return Setup{Profile: profile.ID, Stacks: stacks, Button: button, Stakes: stakes}
 }
 
 func Train(ctx context.Context, conf TrainConfig) (Model, error) {

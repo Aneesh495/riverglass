@@ -62,6 +62,7 @@
                 <label>Human seats<input name="humans" type="number" min="1" max="10" value="1" required></label>
               </div>
               <label id="editor-seed" hidden>Deal seed<input name="seed" inputmode="numeric" value="7" pattern="[0-9]+"></label>
+              <label id="editor-deck" hidden>Known cards in dealing order <span>Optional. Include burn cards if the list reaches a community street.</span><input name="deckPrefix" placeholder="As Ks Ad Kd"></label>
               <button type="submit" class="primary">Deal a hand</button>
             </form>
             <div id="room-controls" hidden></div>

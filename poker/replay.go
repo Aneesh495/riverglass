@@ -24,6 +24,7 @@ func Reconstruct(r Replay, prefix int) (*Hand, error) {
 func (h *Hand) EditRecord() Replay {
 	r := Replay{"riverglass-replay-v1", h.setup, h.seed, make([]Decision, len(h.decisions))}
 	r.Setup.Stacks = append([]Chips{}, h.setup.Stacks...)
+	r.Setup.DeckPrefix = h.setup.DeckPrefix.Clone()
 	for i, d := range h.decisions {
 		d.Action.Indices = append([]int{}, d.Action.Indices...)
 		r.Decisions[i] = d

@@ -13,7 +13,7 @@ func setup(id string, stacks ...Chips) Setup {
 	if p, _ := FindProfile(id); p.Forced == Blinds {
 		s.Ante = 0
 	}
-	return Setup{id, stacks, 0, s}
+	return Setup{Profile: id, Stacks: stacks, Stakes: s}
 }
 
 func needHand(t *testing.T, setup Setup, seed uint64) *Hand {

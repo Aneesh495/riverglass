@@ -47,10 +47,11 @@ type Stakes struct {
 var StandardStakes = Stakes{Small: 1, Big: 2, Ante: 1, Bring: 1}
 
 type Setup struct {
-	Profile string  `json:"profile"`
-	Stacks  []Chips `json:"stacks"`
-	Button  int     `json:"button"`
-	Stakes  Stakes  `json:"stakes"`
+	Profile    string  `json:"profile"`
+	Stacks     []Chips `json:"stacks"`
+	Button     int     `json:"button"`
+	Stakes     Stakes  `json:"stakes"`
+	DeckPrefix Cards   `json:"deckPrefix,omitempty"`
 }
 
 type seat struct {
@@ -129,6 +130,21 @@ func NewHand(setup Setup, seed uint64) (*Hand, error) {
 	}
 	h.deck = Deck(p.MinRank)
 	shuffle(h.rng, h.deck)
+	if len(setup.DeckPrefix) > 0 {
+		known, err := maskOf(p.MinRank, setup.DeckPrefix)
+		if err != nil {
+			return nil, fmt.Errorf("invalid editor deck: %w", err)
+		}
+		h.setup.DeckPrefix = setup.DeckPrefix.Clone()
+		order := make(Cards, 0, len(h.deck))
+		order = append(order, setup.DeckPrefix...)
+		for _, card := range h.deck {
+			if !known.contains(card) {
+				order = append(order, card)
+			}
+		}
+		h.deck = order
+	}
 	for i := range h.seats {
 		h.pay(i, b.Ante, false, "ante")
 	}

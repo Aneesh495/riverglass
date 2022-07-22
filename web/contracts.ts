@@ -30,7 +30,7 @@ export interface View {
   settlement?: { pots: Pot[]; refund: number[]; paid: number[] };
 }
 export interface Replay {
-  revision: string; seed: string; setup: { profile: string; stacks: number[]; button: number };
+  revision: string; seed: string; setup: { profile: string; stacks: number[]; button: number; deckPrefix?: Card[] };
   decisions: { seat: number; action: Action }[];
 }
 export interface Invitation { seat: number; token: string }
