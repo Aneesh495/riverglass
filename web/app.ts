@@ -370,7 +370,7 @@ table.addEventListener("submit", async event => {
     const created = await request<Room>("/api/rooms", { game: String(data.get("game")), mode,
       seats: Number(data.get("seats")), humans: mode === "editor" ? 1 : Number(data.get("humans")),
       stack: Number(data.get("stack")), seed: mode === "editor" ? String(data.get("seed") || "0") : "0",
-      deckPrefix: mode === "editor" ? cards(String(data.get("deckPrefix") ?? "")) : [] });
+      deckPrefix: mode === "editor" && data.get("deckPrefix") ? cards(String(data.get("deckPrefix"))) : undefined });
     const host = created.invites?.find(invite => invite.seat === 0);
     if (!host) throw new Error("Table opened without a host credential");
     saveCredential({ id: created.id, token: host.token });

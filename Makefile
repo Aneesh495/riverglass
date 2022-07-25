@@ -11,7 +11,7 @@ PROFILE ?= diagnostic
 RUN_ID ?=
 EVIDENCE ?=
 
-.PHONY: bootstrap doctor build test data demo bench stress docs acceptance verify release web serve variants rules-check equity-check solve-small train arena replay poker-demo vet
+.PHONY: bootstrap doctor build test data demo bench stress docs acceptance verify release web serve variants rules-check equity-check solve-small train arena replay poker-demo vet smoke
 bootstrap: doctor build
 doctor:
 	go version
@@ -34,6 +34,8 @@ vet: | build/tmp
 web:
 	tsc -p web/tsconfig.json
 	cp web/index.html web/style.css web/dist/
+smoke: build
+	python3 -B scripts/smoke_http.py
 data: variants
 serve: build $(MODEL)
 	$(BIN) serve --model "$(MODEL)"
