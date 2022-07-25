@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -25,7 +27,8 @@ func serve(ctx context.Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if _, err := os.Stat(filepath.Join(*web, "index.html")); err != nil {
+	site, err := loadSite(*web)
+	if err != nil {
 		return fmt.Errorf("frontend missing; run make web: %w", err)
 	}
 	var model *poker.Model
@@ -44,7 +47,7 @@ func serve(ctx context.Context, args []string) error {
 		return err
 	}
 	server := &http.Server{
-		Handler:           workbench.Handler(store, http.FileServer(http.Dir(*web))),
+		Handler:           workbench.Handler(store, site),
 		ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second,
 		WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192,
 	}
@@ -60,4 +63,46 @@ func serve(ctx context.Context, args []string) error {
 		return nil
 	}
 	return err
+}
+
+func loadSite(directory string) (http.Handler, error) {
+	const fileLimit = 1 << 20
+	assets := make(map[string][]byte)
+	for _, name := range []string{"index.html", "app.js", "contracts.js", "style.css"} {
+		p := filepath.Join(directory, name)
+		f, err := os.Open(p)
+		if err != nil {
+			return nil, err
+		}
+		info, err := f.Stat()
+		if err != nil {
+			f.Close()
+			return nil, err
+		}
+		if !info.Mode().IsRegular() || info.Size() > fileLimit {
+			f.Close()
+			return nil, fmt.Errorf("unsupported asset %s", name)
+		}
+		content, err := io.ReadAll(io.LimitReader(f, fileLimit+1))
+		f.Close()
+		if err != nil {
+			return nil, err
+		}
+		if len(content) > fileLimit {
+			return nil, fmt.Errorf("asset %s exceeds the size limit", name)
+		}
+		assets["/"+name] = content
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		if path == "/" {
+			path = "/index.html"
+		}
+		data, ok := assets[path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		http.ServeContent(w, r, filepath.Base(path), time.Time{}, bytes.NewReader(data))
+	}), nil
 }

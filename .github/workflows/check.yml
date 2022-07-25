@@ -27,7 +27,7 @@ jobs:
       - name: Compile and test
         run: |
           export PATH="$PWD/build/tools/node_modules/.bin:$PATH"
-          make build test vet
+          make build test vet smoke docs
       - name: Verify a bounded campaign
         run: |
           export PATH="$PWD/build/tools/node_modules/.bin:$PATH"
