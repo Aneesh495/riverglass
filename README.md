@@ -21,3 +21,5 @@ build/riverglass equity --in examples/weighted-holdem.json
 The example enumerates three compatible deals. The first range wins with (20/22) share, or 90.9%. [Table rules](docs/RULES.md) describe the game and betting contracts. [Experiment plan](docs/EXPERIMENT_PLAN.md) describes the baseline matchup. [Build status](docs/BUILD_STATUS.md) records verified local behavior, failed comparisons and work remaining before a release.
 
 Read the [architecture](docs/ARCHITECTURE.md) and [reproduction walkthroughs](docs/PROTOCOLS.md) for the observed behavior and evidence commands.
+
+The [campaign results](docs/RESULTS.md) include all 27 profile comparisons and the source revision that ran them.
