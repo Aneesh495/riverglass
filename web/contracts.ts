@@ -14,7 +14,7 @@ export interface Legal {
 }
 export interface Seat {
   stack: number; committed: number; round: number; folded: boolean; hole: Card[];
-  holeCount: number; exposed: Card[]; drawCount: number[];
+  holeCount: number; exposed: Card[]; drawCount: number[]; discarded?: Card[];
 }
 export interface Pot {
   amount: number; eligible: number[]; primaryWinners: number[]; splitWinners: number[]; awards: number[];

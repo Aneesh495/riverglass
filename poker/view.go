@@ -9,6 +9,7 @@ type SeatView struct {
 	HoleCount int   `json:"holeCount"`
 	Exposed   Cards `json:"exposed"`
 	DrawCount []int `json:"drawCount"`
+	Discarded Cards `json:"discarded,omitempty"`
 }
 
 type View struct {
@@ -37,6 +38,13 @@ func (h *Hand) Observe(viewer int) View {
 			HoleCount: len(s.hole), Exposed: s.exposed.Clone(), DrawCount: append([]int{}, s.drawCount...)}
 		if i == viewer || showdown && !s.folded {
 			v.Seats[i].Hole = s.hole.Clone()
+		}
+		if i == viewer && s.dropped != 0 {
+			for c := Card(0); c < 52; c++ {
+				if s.dropped.contains(c) {
+					v.Seats[i].Discarded = append(v.Seats[i].Discarded, c)
+				}
+			}
 		}
 	}
 	if h.actor >= 0 && h.actor == viewer {
