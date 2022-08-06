@@ -138,3 +138,65 @@ func TestOriginalPolicyRouting(t *testing.T) {
 		t.Fatal("incomplete model mapping passed validation")
 	}
 }
+
+func TestActionEVConditionsOnPrivateDiscards(t *testing.T) {
+	h := needHand(t, setup("27-triple-fl", 40, 40), 781)
+	for h.phase != Drawing {
+		apply(t, h, passive(h))
+	}
+	for h.phase == Drawing {
+		apply(t, h, Action{Move: Discard, Indices: []int{0, 1}})
+	}
+
+	viewer := h.actor
+	other := 1 - viewer
+	view := h.Observe(viewer)
+	if len(view.Seats[viewer].Discarded) != 2 || len(view.Seats[other].Discarded) != 0 ||
+		len(h.Observe(-1).Seats[viewer].Discarded) != 0 {
+		t.Fatal("historical discard ownership leaked")
+	}
+	belief, err := h.analysisBelief(view)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for seed := range 40 {
+		sampled := h.redeterminize(belief, uint64(seed))
+		checkStock(t, sampled)
+		if reflected := sampled.Observe(viewer); !reflect.DeepEqual(view, reflected) {
+			t.Fatal("resampling changed observable history")
+		}
+	}
+	options := EVOptions{Samples: 48, Seed: 82, Style: ForcedRunout}
+	actual, err := h.ActionEV(context.Background(), viewer, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alternate := h.fork()
+	// Exchange an opponent's earlier discard with a different unseen card.
+	for i, c := range alternate.muck {
+		if alternate.seats[other].dropped.contains(c) {
+			replacement := alternate.deck[0]
+			alternate.muck[i], alternate.deck[0] = replacement, c
+			alternate.seats[other].dropped ^= 1<<c | 1<<replacement
+			break
+		}
+	}
+	alternate.seats[other].hole[0], alternate.deck[0] = alternate.deck[0], alternate.seats[other].hole[0]
+	alternate.source.Uint64()
+	again, err := alternate.ActionEV(context.Background(), viewer, options)
+	if err != nil || !reflect.DeepEqual(actual, again) {
+		t.Fatal("latent discard or deck changes affected action EV", err)
+	}
+	for h.phase != Drawing {
+		apply(t, h, passive(h))
+	}
+	apply(t, h, Action{Move: Discard, Indices: []int{4}})
+	pending := h.Observe(h.actor)
+	belief, err = h.analysisBelief(pending)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if belief.completed != 4 || !reflect.DeepEqual(pending, h.redeterminize(belief, 93).Observe(h.actor)) {
+		t.Fatal("pending discard advanced the hidden history")
+	}
+}

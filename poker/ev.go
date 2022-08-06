@@ -53,15 +53,16 @@ func (h *Hand) ActionEV(ctx context.Context, viewer int, o EVOptions) (EVResult,
 		o.Samples < 32 || o.Samples > 2000 || len(o.Actions) > 12 {
 		return EVResult{}, fmt.Errorf("action EV requires an acting seat, 32–2000 samples and at most 12 actions")
 	}
-	if len(h.muck) > 0 || slices.ContainsFunc(h.seats, func(s seat) bool { return s.dropped != 0 }) {
-		return EVResult{}, fmt.Errorf("action EV after a discard requires a historical belief model")
-	}
 	switch o.Style {
 	case Standard, Pressure, Conservative, ForcedRunout:
 	default:
 		return EVResult{}, fmt.Errorf("unknown continuation policy")
 	}
 	v := h.Observe(viewer)
+	belief, err := h.analysisBelief(v)
+	if err != nil {
+		return EVResult{}, err
+	}
 	if len(o.Actions) == 0 {
 		for _, choice := range Choices(v) {
 			o.Actions = append(o.Actions, choice.Action)
@@ -77,7 +78,7 @@ func (h *Hand) ActionEV(ctx context.Context, viewer int, o EVOptions) (EVResult,
 			return EVResult{}, err
 		}
 		seed := random.Uint64()
-		world := h.redeterminize(viewer, seed)
+		world := h.redeterminize(belief, seed)
 		for j, action := range o.Actions {
 			branch := world.fork()
 			if err := branch.Apply(viewer, action); err != nil {
@@ -104,7 +105,7 @@ func (h *Hand) ActionEV(ctx context.Context, viewer int, o EVOptions) (EVResult,
 		}
 	}
 	result := EVResult{Samples: o.Samples, Policy: o.Style,
-		Belief:  "uniform assignment of unseen cards; observed betting does not update ranges",
+		Belief:  belief.description(),
 		Actions: make([]ActionValue, len(o.Actions))}
 	for i, action := range o.Actions {
 		result.Actions[i] = ActionValue{Action: action, Increment: means[i].interval()}
@@ -119,25 +120,63 @@ func (h *Hand) ActionEV(ctx context.Context, viewer int, o EVOptions) (EVResult,
 // SnapshotAnalysis keeps private state inside the engine and isolates asynchronous analysis.
 func (h *Hand) SnapshotAnalysis() *Hand { return h.fork() }
 
-func (h *Hand) redeterminize(viewer int, seed uint64) *Hand {
+type drawBelief struct {
+	viewer    int
+	known     cardMask
+	discards  []int
+	completed int
+}
+
+func (b drawBelief) description() string {
+	if b.completed != 0 {
+		return "uniform unseen deal conditioned on your discarded cards and public draw counts; betting and draw selections do not update opponent ranges"
+	}
+	return "uniform assignment of unseen cards; observed betting does not update ranges"
+}
+
+func (h *Hand) analysisBelief(view View) (drawBelief, error) {
+	if slices.ContainsFunc(view.Events, func(event Event) bool { return event.Kind == "reshuffle" }) {
+		return drawBelief{}, fmt.Errorf("action EV after a reshuffle requires conditioning on recycled cards")
+	}
+	viewer := view.Viewer
+	visible := []Cards{view.Board, view.Seats[viewer].Hole, view.Seats[viewer].Discarded}
+	b := drawBelief{viewer: viewer, discards: make([]int, len(view.Seats))}
+	for i, s := range view.Seats {
+		visible = append(visible, s.Exposed)
+		n := len(s.DrawCount)
+		if h.phase == Drawing && h.drawRequests[i] != nil {
+			// A submitted request is public as a count. It only moves cards
+			// when the last seat finishes this pass.
+			n--
+		}
+		for _, count := range s.DrawCount[:n] {
+			b.discards[i] += count
+		}
+		b.completed += b.discards[i]
+	}
+	known, err := maskOf(h.profile.MinRank, visible...)
+	if err != nil {
+		return drawBelief{}, fmt.Errorf("invalid visible card state: %w", err)
+	}
+	b.known = known
+	return b, nil
+}
+
+func (h *Hand) redeterminize(belief drawBelief, seed uint64) *Hand {
 	shuffled := h.fork()
 	shuffled.source = rand.NewPCG(seed, seed^0xb43a7228)
 	shuffled.rng = rand.New(shuffled.source)
 	random := newRNG(seed)
-	visible := []Cards{h.board, h.seats[viewer].hole}
-	for _, s := range h.seats {
-		visible = append(visible, s.exposed)
-	}
-	known, _ := maskOf(h.profile.MinRank, visible...)
-	unknown := unmasked(h.profile.MinRank, known)
+	unknown := unmasked(h.profile.MinRank, belief.known)
 	shuffle(random, unknown)
 	take := func(n int) Cards {
 		result := unknown[:n:n]
 		unknown = unknown[n:]
 		return result
 	}
+	shuffled.muck = unmasked(h.profile.MinRank, ^h.seats[belief.viewer].dropped)
 	for i, s := range shuffled.seats {
-		if i == viewer {
+		if i == belief.viewer {
 			continue
 		}
 		shuffled.seats[i].hole = take(len(s.hole))
@@ -145,6 +184,10 @@ func (h *Hand) redeterminize(viewer int, seed uint64) *Hand {
 			indices := random.Perm(len(s.hole))
 			shuffled.drawRequests[i] = indices[:len(h.drawRequests[i])]
 		}
+		discarded := take(belief.discards[i])
+		mask, _ := maskOf(h.profile.MinRank, discarded)
+		shuffled.seats[i].dropped = mask
+		shuffled.muck = append(shuffled.muck, discarded...)
 	}
 	shuffled.burns = take(len(shuffled.burns))
 	shuffled.deck = unknown

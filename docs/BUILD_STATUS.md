@@ -20,7 +20,7 @@
 | G06 | Unverified | [Rank encodings](../poker/rank.go), [pot awards](../poker/ledger.go). More cross-variant showdown checks remain. |
 | G07 | Unverified | [Chip accounting checks](../poker/hand_test.go). Stock, split eligibility, refunds and odd chips passed local probes. Complete the broader independent audit. |
 | G08 | Unverified | [Conditional equity](../poker/equity.go) and [known fixtures](../poker/analysis_test.go). Extend the coverage study across streets and families. |
-| G09 | Unverified | [Paired action EV and ICM](../poker/ev.go). Post-discard action EV needs a historical belief model. |
+| G09 | Unverified | [Paired action EV and ICM](../poker/ev.go). Post-discard action EV conditions on own discards and public draw counts. Prior-recycle positions need a recycled-card belief model. |
 | G10 | Unverified | [Small games](../smallgame/solve.go), [exact Kuhn comparisons](../smallgame/solve_test.go). Expand the independent checks for the other slices. |
 | G11 | Unverified | Bounded actions and deadlines exist. Measure off-tree cost and fallback behavior. |
 | G12 | Unverified | [Seat projections](../poker/view.go) and [HTTP tests](../internal/workbench/http_test.go). Extend hidden-state invariance across training, replay and served features. |
