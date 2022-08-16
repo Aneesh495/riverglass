@@ -80,22 +80,11 @@ func (h *Hand) ActionEV(ctx context.Context, viewer int, o EVOptions) (EVResult,
 		seed := random.Uint64()
 		world := h.redeterminize(belief, seed)
 		for j, action := range o.Actions {
-			branch := world.fork()
-			if err := branch.Apply(viewer, action); err != nil {
-				return EVResult{}, fmt.Errorf("action %d: %w", j, err)
+			stack, err := rolloutStack(world, viewer, action, o.Style, seed)
+			if err != nil {
+				return EVResult{}, fmt.Errorf("action %d sample %d: %w", j, i, err)
 			}
-			coins := newRNG(seed ^ 0x949f5243)
-			for steps := 0; branch.phase != Complete; steps++ {
-				if steps >= 300 {
-					return EVResult{}, fmt.Errorf("continuation exceeded 300 actions")
-				}
-				actor := branch.actor
-				a := Baseline(branch.Observe(actor), o.Style, coins.Float64())
-				if err := branch.Apply(actor, a); err != nil {
-					return EVResult{}, fmt.Errorf("sample %d: %w", i, err)
-				}
-			}
-			gains[j] = float64(branch.seats[viewer].stack - start)
+			gains[j] = float64(stack - start)
 			means[j].add(gains[j])
 		}
 		if foldIndex >= 0 {

@@ -7,8 +7,9 @@ import (
 )
 
 type TrainConfig struct {
-	Seed  uint64
-	Hands int
+	Seed     uint64
+	Hands    int
+	Revision string
 }
 
 type trainingDecision struct {
@@ -30,7 +31,14 @@ func Train(ctx context.Context, conf TrainConfig) (Model, error) {
 	if conf.Hands < 1 || conf.Hands > 1_000_000 {
 		return Model{}, fmt.Errorf("invalid hands per profile")
 	}
-	model := Model{"riverglass-policy-v1", conf.Seed, conf.Hands, make(map[string]Head, len(profiles))}
+	switch conf.Revision {
+	case PolicyV2:
+		return trainCorrections(ctx, conf)
+	case "", PolicyV1:
+	default:
+		return Model{}, fmt.Errorf("unknown training policy %q", conf.Revision)
+	}
+	model := Model{PolicyV1, conf.Seed, conf.Hands, make(map[string]Head, len(profiles))}
 	for pi, p := range profiles {
 		random := newRNG(conf.Seed ^ uint64(pi+1)*0x517cc1b727220a95)
 		var head Head
@@ -112,9 +120,10 @@ func Train(ctx context.Context, conf TrainConfig) (Model, error) {
 }
 
 type ArenaPlan struct {
-	Pairs    int
-	Seed     uint64
-	Opponent Style
+	Pairs      int
+	Seed       uint64
+	Opponent   Style
+	AnchorOnly bool
 }
 
 type ArenaRow struct {
@@ -130,13 +139,14 @@ type ArenaRow struct {
 	Unit         Chips  `json:"unitChips"`
 	Decisions    int    `json:"decisions"`
 	ProfileHead  string `json:"profileHead"`
+	AnchorOnly   bool   `json:"anchorOnly,omitempty"`
 }
 
 func Arena(ctx context.Context, model Model, plan ArenaPlan, adapted bool, emit func(ArenaRow) error) error {
 	if err := model.Validate(); err != nil {
 		return err
 	}
-	if plan.Pairs < 1 || plan.Pairs > 1_000_000 ||
+	if plan.Pairs < 1 || plan.Pairs > 1_000_000 || plan.AnchorOnly && model.Revision != PolicyV2 ||
 		plan.Opponent != Standard && plan.Opponent != Conservative && plan.Opponent != Pressure {
 		return fmt.Errorf("invalid arena plan")
 	}
@@ -170,7 +180,11 @@ func Arena(ctx context.Context, model Model, plan ArenaPlan, adapted bool, emit 
 					a := Action{}
 					coin := botRandom.Float64()
 					if i == learner {
-						a, err = model.Act(v, history, coin)
+						if plan.AnchorOnly {
+							a = Baseline(v, Standard, .5)
+						} else {
+							a, err = model.Act(v, history, coin)
+						}
 						if err != nil {
 							return err
 						}
@@ -194,7 +208,7 @@ func Arena(ctx context.Context, model Model, plan ArenaPlan, adapted bool, emit 
 					unit *= 2
 				}
 				if err := emit(ArenaRow{p.ID, model.Seed, dealSeed, pair, learner, plan.Opponent, adapted,
-					stack, h.seats[learner].stack, unit, len(h.decisions), p.ID}); err != nil {
+					stack, h.seats[learner].stack, unit, len(h.decisions), p.ID, plan.AnchorOnly}); err != nil {
 					return err
 				}
 			}

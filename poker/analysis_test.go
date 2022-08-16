@@ -200,3 +200,42 @@ func TestActionEVConditionsOnPrivateDiscards(t *testing.T) {
 		t.Fatal("pending discard advanced the hidden history")
 	}
 }
+
+func TestPairedLearnerDeterministicRouting(t *testing.T) {
+	conf := TrainConfig{Seed: 713, Hands: 36, Revision: PolicyV2}
+	model, err := Train(context.Background(), conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repeat, err := Train(context.Background(), conf)
+	if err != nil || !reflect.DeepEqual(model, repeat) {
+		t.Fatal("paired training did not reproduce the checkpoint", err)
+	}
+	for _, p := range Profiles() {
+		h := needHand(t, MatchSetup(p, []Chips{60, 60}, 0), uint64(8271))
+		view := h.Observe(h.actor)
+		choices := Choices(view)
+		anchor := anchoredCandidate(view, choices)
+		if anchor < 0 {
+			t.Fatalf("anchor absent from %s", p.ID)
+		}
+		a, err := model.Act(view, Tendencies{}, .5)
+		if err != nil {
+			t.Fatal(err)
+		}
+		apply(t, h, a)
+	}
+	h := needHand(t, setup("holdem-nl", 60, 60), 17)
+	view := h.Observe(h.actor)
+	choices := Choices(view)
+	anchor := anchoredCandidate(view, choices)
+	alternative := (anchor + 1) % len(choices)
+	neutral := Head{Updates: 1}
+	if picked := learnedCorrection(neutral, choices, anchor, correctionFeatures(view, Tendencies{})); picked != anchor {
+		t.Fatal("zero correction should keep the fallback")
+	}
+	neutral.Weights[choices[alternative].Class][0] = 1
+	if picked := learnedCorrection(neutral, choices, anchor, correctionFeatures(view, Tendencies{})); picked != alternative {
+		t.Fatal("the learned correction did not reach action selection")
+	}
+}

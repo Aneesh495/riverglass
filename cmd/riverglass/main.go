@@ -39,10 +39,11 @@ func run(ctx context.Context, args []string) error {
 		hands := fs.Int("hands", 800, "training hands per profile")
 		seed := fs.Uint64("seed", 1301, "training seed")
 		out := fs.String("out", "build/model.json", "checkpoint file")
+		revision := fs.String("policy", poker.PolicyV1, "learning revision")
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
 		}
-		m, err := poker.Train(ctx, poker.TrainConfig{Seed: *seed, Hands: *hands})
+		m, err := poker.Train(ctx, poker.TrainConfig{Seed: *seed, Hands: *hands, Revision: *revision})
 		if err != nil {
 			return err
 		}
@@ -54,6 +55,7 @@ func run(ctx context.Context, args []string) error {
 		model := fs.String("model", "build/model.json", "checkpoint file")
 		opponent := fs.String("opponent", string(poker.Standard), "baseline style")
 		adapt := fs.Bool("adapt", false, "enable observation-history features")
+		anchor := fs.Bool("anchor-only", false, "disable learned corrections for the v2 control")
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
 		}
@@ -62,7 +64,7 @@ func run(ctx context.Context, args []string) error {
 			return err
 		}
 		enc := json.NewEncoder(os.Stdout)
-		plan := poker.ArenaPlan{Pairs: *pairs, Seed: *seed, Opponent: poker.Style(*opponent)}
+		plan := poker.ArenaPlan{Pairs: *pairs, Seed: *seed, Opponent: poker.Style(*opponent), AnchorOnly: *anchor}
 		return poker.Arena(ctx, m, plan, *adapt, func(row poker.ArenaRow) error { return enc.Encode(row) })
 	case "equity":
 		fs := flag.NewFlagSet("equity", flag.ContinueOnError)
