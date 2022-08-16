@@ -328,7 +328,7 @@ type Model struct {
 }
 
 func (m Model) Validate() error {
-	if m.Revision != "riverglass-policy-v1" || m.Hands < 1 || len(m.Heads) != len(profiles) {
+	if (m.Revision != PolicyV1 && m.Revision != PolicyV2) || m.Hands < 1 || len(m.Heads) != len(profiles) {
 		return fmt.Errorf("incompatible policy artifact")
 	}
 	for _, p := range profiles {
@@ -387,5 +387,16 @@ func (m Model) Act(v View, history Tendencies, coin float64) (Action, error) {
 	if len(choices) == 0 {
 		return Action{}, fmt.Errorf("no decision for seat %d", v.Viewer)
 	}
-	return choices[selectAction(probabilities(head, choices, PolicyFeatures(v, history)), coin)].Action, nil
+	switch m.Revision {
+	case PolicyV2:
+		anchor := anchoredCandidate(v, choices)
+		if anchor < 0 {
+			return Action{}, fmt.Errorf("baseline outside the action menu for %s", v.Profile.ID)
+		}
+		return choices[learnedCorrection(head, choices, anchor, correctionFeatures(v, history))].Action, nil
+	case PolicyV1:
+		return choices[selectAction(probabilities(head, choices, PolicyFeatures(v, history)), coin)].Action, nil
+	default:
+		return Action{}, fmt.Errorf("unknown policy revision %q", m.Revision)
+	}
 }
