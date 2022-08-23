@@ -3,9 +3,11 @@ import gzip
 import hashlib
 import itertools
 import json
+import os
 import pathlib
 import platform
 import re
+import select
 import statistics
 import subprocess
 import time
@@ -48,11 +50,17 @@ def run(raw, commands, label, argv, compressed=False):
                 try:
                     with gzip.GzipFile(raw / label, "wb", mtime=0) as out:
                         written = 0
-                        for line in proc.stdout:
-                            written += len(line)
-                            if written > 22_000_000 or time.monotonic() > deadline:
+                        while True:
+                            remaining = deadline - time.monotonic()
+                            if remaining <= 0 or not select.select([proc.stdout], [], [], remaining)[0]:
+                                raise ValueError(f"arena deadline exceeded: {label}")
+                            chunk = os.read(proc.stdout.fileno(), 64 << 10)
+                            if not chunk:
+                                break
+                            written += len(chunk)
+                            if written > 22_000_000:
                                 raise ValueError(f"arena output over budget: {label}")
-                            out.write(line)
+                            out.write(chunk)
                     status = proc.wait(timeout=max(1, deadline-time.monotonic()))
                 except BaseException:
                     proc.kill()
@@ -68,9 +76,10 @@ def run(raw, commands, label, argv, compressed=False):
 
 
 def rows(path):
+    max_rows = sum(map(len, FAMILIES.values())) * PAIRS * 2
     with gzip.open(path, "rt") as stream:
         for index, row in enumerate(stream):
-            if index >= len(set(name for group in FAMILIES.values() for name in group)) * PAIRS * 2:
+            if index >= max_rows:
                 raise ValueError(f"unexpected extra row in {path.name}")
             yield decode(row)
 
