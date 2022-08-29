@@ -21,6 +21,10 @@ func cards(text string) Cards {
 
 // Use sorted occurrences rather than the engine's histogram and bit masks.
 func referenceHigh(input Cards, short bool) Score {
+	return referenceStraightHigh(input, short, true)
+}
+
+func referenceStraightHigh(input Cards, short, aceWrap bool) Score {
 	type group struct{ rank, copies int }
 	var ordered [5]int
 	for i, c := range input {
@@ -51,9 +55,9 @@ func referenceHigh(input Cards, short bool) Score {
 		switch {
 		case ordered[4]-ordered[0] == 4:
 			straight = ordered[4]
-		case !short && ordered == [5]int{2, 3, 4, 5, 14}:
+		case aceWrap && !short && ordered == [5]int{2, 3, 4, 5, 14}:
 			straight = 5
-		case short && ordered == [5]int{6, 7, 8, 9, 14}:
+		case aceWrap && short && ordered == [5]int{6, 7, 8, 9, 14}:
 			straight = 9
 		}
 	}
