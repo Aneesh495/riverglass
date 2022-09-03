@@ -5,18 +5,18 @@
 - The native engine completed hands on all 27 individual profiles during transition tests. The exhaustive run compared 2,598,960 standard and 376,992 Short Deck five-card hands with a sort-based reference and checked 253,531 state transitions.
 - The workbench in Chrome dealt No-limit Hold’em against a learned head, calculated the three-outcome weighted equity example, simulated 360 paired action continuations, showed a fold settlement and refund, replayed the saved hand, and reconnected after reload.
 - HTTP contract tests exercised separate private credentials, stale writes, pause and resume, persistence across server reconstruction, a Courchevel editor branch and action EV.
-- The walkthroughs complete 48 hands of 8-Game, 30 of H.O.R.S.E. and 30 of Dealer’s Choice. In 8-Game hand 13, the short stack won 54 chips from the 108-chip main pot. The 28-chip side pot split between the other two seats. An independent Omaha rank and chip audit reproduced both awards.
+- The walkthroughs complete 48 hands of 8-Game, 30 of H.O.R.S.E. and 30 of Dealer’s Choice. In 8-Game hand 13 under the current rules, the short stack won 35 chips from the 69-chip main pot. The 50-chip side pot split between the other two seats. An independent Omaha rank and chip audit reproduced both awards.
 - The bounded small-game tests passed for Kuhn, a public split game, an exposed-card game and a private-draw game. Kuhn’s check used the analytic value and best-response enumeration across pure strategies.
 
 ## Requirement index
 
 | ID | Status | Implementation and remaining evidence |
 | --- | --- | --- |
-| G01 | Unverified | [Profile registry](../poker/profile.go), [house rules](RULES.md). Finish the source audit and record exclusions. |
-| G02 | Unverified | [Differential and lowball checks](../poker/rank_test.go). Both high rank exhaustions passed. Expand independent low and selection cases. |
+| G01 | Passed | The [profile registry](../poker/profile.go) and [house rules](RULES.md) identify profile sources, revisions, limits, seat caps and exclusions. |
+| G02 | Passed | [Independent high and lowball checks](../poker/rank_reference_test.go) covered 2,598,960 five-card deals per lowball ranker, both high decks and small exhaustive Badugi inputs. |
 | G03 | Unverified | [Dealing](../poker/hand.go), [draws](../poker/action.go), [transition checks](../poker/hand_test.go). Extend rare shortage checks. |
-| G04 | Unverified | [Legal amounts and reopening](../poker/hand.go). Pot arithmetic and cumulative reopening have checks. Complete the independent fixed-limit and bring-in suite. |
-| G05 | Unverified | [Selection](../poker/rank.go) and [early reveals](../poker/hand.go) have direct checks. Sample more independent four-, five- and six-card constructions. |
+| G04 | Unverified | [Wager tests](../poker/wager_rules_test.go) cover the preflop cap, short Stud bring-in and both fourth-street wager sizes. Expand three-way short raises and independent ledger coverage. |
+| G05 | Passed | [Independent selection tests](../poker/rank_reference_test.go) covered 9 Omaha and Courchevel profiles, 1,000 deals each at three board widths. |
 | G06 | Unverified | [Rank encodings](../poker/rank.go), [pot awards](../poker/ledger.go). More cross-variant showdown checks remain. |
 | G07 | Unverified | [Chip accounting checks](../poker/hand_test.go). Stock, split eligibility, refunds and odd chips passed local probes. Complete the broader independent audit. |
 | G08 | Unverified | [Conditional equity](../poker/equity.go) and [known fixtures](../poker/analysis_test.go). Extend the coverage study across streets and families. |

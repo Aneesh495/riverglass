@@ -47,11 +47,12 @@ type Stakes struct {
 var StandardStakes = Stakes{Small: 1, Big: 2, Ante: 1, Bring: 1}
 
 type Setup struct {
-	Profile    string  `json:"profile"`
-	Stacks     []Chips `json:"stacks"`
-	Button     int     `json:"button"`
-	Stakes     Stakes  `json:"stakes"`
-	DeckPrefix Cards   `json:"deckPrefix,omitempty"`
+	Profile       string  `json:"profile"`
+	Stacks        []Chips `json:"stacks"`
+	Button        int     `json:"button"`
+	Stakes        Stakes  `json:"stakes"`
+	DeckPrefix    Cards   `json:"deckPrefix,omitempty"`
+	RulesRevision string  `json:"rulesRevision,omitempty"`
 }
 
 type seat struct {
@@ -109,6 +110,14 @@ func NewHand(setup Setup, seed uint64) (*Hand, error) {
 	if err != nil {
 		return nil, err
 	}
+	switch setup.RulesRevision {
+	case "", p.Revision:
+	case LegacyRules:
+		p.Revision = LegacyRules
+	default:
+		return nil, fmt.Errorf("unsupported rules revision %q for %s", setup.RulesRevision, p.ID)
+	}
+	setup.RulesRevision = p.Revision
 	n := len(setup.Stacks)
 	if n < 2 || n > p.MaxSeats || setup.Button < 0 || setup.Button >= n {
 		return nil, fmt.Errorf("%s supports 2–%d seats and requires a valid button", p.Name, p.MaxSeats)
@@ -176,6 +185,9 @@ func NewHand(setup Setup, seed uint64) (*Hand, error) {
 		h.pay(small, b.Small, true, "small-blind")
 		h.pay(big, b.Big, true, "big-blind")
 		h.bet = b.Big
+		if p.Revision == CurrentRules && p.Limit == FixedLimit {
+			h.raises = 1
+		}
 		h.cycleStart = h.wrap(big + 1)
 	case ButtonBlind:
 		h.pay(setup.Button, b.Big, true, "button-blind")
@@ -183,9 +195,16 @@ func NewHand(setup Setup, seed uint64) (*Hand, error) {
 		h.cycleStart = h.wrap(setup.Button + 1)
 	case BringIn:
 		bring := h.studOpener(true)
-		h.pay(bring, b.Bring, true, "bring-in")
-		h.bet = b.Bring
-		h.incompleteBring = true
+		if p.Revision == CurrentRules {
+			for off := 0; off < n && h.seats[bring].stack == 0; off++ {
+				bring = h.wrap(bring + 1)
+			}
+			h.bet = h.pay(bring, b.Bring, true, "bring-in")
+		} else {
+			h.pay(bring, b.Bring, true, "bring-in")
+			h.bet = b.Bring
+		}
+		h.incompleteBring = h.bet > 0
 		h.cycleStart = h.wrap(bring + 1)
 	}
 	if p.Discard == BeforePreflop {
@@ -308,7 +327,8 @@ func (h *Hand) streetBet() Chips {
 }
 
 func (h *Hand) fourthPairOption() bool {
-	if h.profile.ID != "stud7-fl" || h.street != 1 || h.bet != 0 {
+	if h.profile.ID != "stud7-fl" || h.street != 1 || h.lastRaise > h.streetBet() ||
+		h.profile.Revision == LegacyRules && h.bet != 0 {
 		return false
 	}
 	for _, s := range h.seats {
@@ -360,7 +380,7 @@ func (h *Hand) legal() Legal {
 		l.MinTo = min(ceiling, goal)
 		l.MaxTo = l.MinTo
 		if h.fourthPairOption() && ceiling > l.MinTo {
-			l.AltTo = min(ceiling, 2*h.streetBet())
+			l.AltTo = min(ceiling, h.bet+2*h.streetBet())
 			l.MaxTo = l.AltTo
 		}
 	} else {

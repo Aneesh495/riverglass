@@ -65,20 +65,28 @@ func (h *Hand) applyValidated(i int, action Action, legal Legal) error {
 	case Raise:
 		event.Amount = h.pay(i, action.To-s.round, true, "")
 		delta := action.To - h.bet
+		raiseUnit := delta
 		full := delta >= h.lastRaise
 		if h.profile.Limit == FixedLimit {
-			threshold := (max(h.streetBet(), h.lastRaise) + 1) / 2
+			unit := max(h.streetBet(), h.lastRaise)
+			threshold := (unit + 1) / 2
+			if h.profile.Revision == CurrentRules {
+				raiseUnit = unit
+				if legal.AltTo != 0 && delta >= 2*h.streetBet() {
+					raiseUnit = 2 * h.streetBet()
+				}
+			}
 			full = delta >= threshold
 			if h.incompleteBring {
 				full = action.To >= h.streetBet()
 				if full {
 					h.incompleteBring = false
-					delta = h.streetBet()
+					raiseUnit = h.streetBet()
 				}
 			}
 		}
 		if full {
-			h.lastRaise = max(h.lastRaise, delta)
+			h.lastRaise = max(h.lastRaise, raiseUnit)
 			h.raises++
 		}
 		h.bet, s.actedAt = action.To, action.To

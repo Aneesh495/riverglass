@@ -25,11 +25,12 @@ const (
 )
 
 const (
-	catalog   = "https://www.pokerstars.com/poker/games/"
-	pagat     = "https://www.pagat.com/poker/variants/"
-	barge     = "https://www.barge.org/rulebook/"
-	shortRule = catalog + "six-plus/"
-	drawRule  = catalog + "draw/reshuffle/"
+	catalog      = "https://www.pokerstars.com/poker/games/"
+	pagat        = "https://www.pagat.com/poker/variants/"
+	barge        = "https://www.barge.org/rulebook/"
+	shortRule    = catalog + "six-plus/"
+	LegacyRules  = "riverglass-house-v1"
+	CurrentRules = "riverglass-house-v2"
 )
 
 type Profile struct {
@@ -60,7 +61,7 @@ func community(id, name string, size, cap int, limit Limit, source string) Profi
 	}
 	return Profile{ID: id, Name: name, Family: Community, Limit: limit, Forced: Blinds,
 		MinRank: 2, MaxSeats: cap, InitialCards: size, LastStreet: 3,
-		Construction: shape, Primary: High, Source: source, Revision: "riverglass-house-v1"}
+		Construction: shape, Primary: High, Source: source, Revision: LegacyRules}
 }
 
 func stud(id, name string, cards, cap int, main, split Ranker, source string) Profile {
@@ -71,13 +72,13 @@ func stud(id, name string, cards, cap int, main, split Ranker, source string) Pr
 	return Profile{ID: id, Name: name, Family: Stud, Limit: FixedLimit, Forced: BringIn,
 		MinRank: 2, MaxSeats: cap, InitialCards: initial, LastStreet: cards - initial,
 		StudUpThrough: upThrough, Construction: AnyFive, Primary: main, Secondary: split,
-		Source: source, Revision: "riverglass-house-v1"}
+		Source: source, Revision: LegacyRules}
 }
 
 func draw(id, name string, cards, draws, cap, discard int, limit Limit, main, split Ranker, source string) Profile {
 	return Profile{ID: id, Name: name, Family: Draw, Limit: limit, Forced: Blinds,
 		MinRank: 2, MaxSeats: cap, InitialCards: cards, LastStreet: draws, MaxDiscard: discard,
-		Construction: AnyFive, Primary: main, Secondary: split, Source: source, Revision: "riverglass-house-v1"}
+		Construction: AnyFive, Primary: main, Secondary: split, Source: source, Revision: LegacyRules}
 }
 
 var profiles = makeProfiles()
@@ -98,7 +99,7 @@ func makeProfiles() []Profile {
 		}
 		capacity := min(10, (52-8)/size)
 		high := community(fmt.Sprintf("omaha%d-pl", size), fmt.Sprintf("%d-card Omaha", size), size, capacity, PotLimit, source)
-		split := community(fmt.Sprintf("omaha%d-hilo-pl", size), fmt.Sprintf("%d-card Omaha Hi/Lo", size), size, capacity, PotLimit, source+"high-low/")
+		split := community(fmt.Sprintf("omaha%d-hilo-pl", size), fmt.Sprintf("%d-card Omaha Hi/Lo", size), size, capacity, PotLimit, splitSource(size))
 		split.Secondary = Low8
 		items = append(items, high, split)
 		if size == 4 {
@@ -119,8 +120,8 @@ func makeProfiles() []Profile {
 		stud("stud5-fl", "Five-card Stud", 5, 9, High, "", pagat+"5stud.html"),
 		draw("draw5-fl", "Fixed-limit Five-card Draw", 5, 1, 6, 5, FixedLimit, High, "", catalog+"draw/"),
 		draw("draw5-nl", "No-limit Five-card Draw", 5, 1, 6, 5, NoLimit, High, "", catalog+"draw/"),
-		draw("27-single-nl", "No-limit 2–7 Single Draw", 5, 1, 6, 5, NoLimit, Low27, "", catalog+"deuce-to-seven/single-draw/"),
-		draw("27-triple-fl", "2–7 Triple Draw", 5, 3, 6, 5, FixedLimit, Low27, "", catalog+"deuce-to-seven/triple-draw/"),
+		draw("27-single-nl", "No-limit 2–7 Single Draw", 5, 1, 6, 5, NoLimit, Low27, "", catalog+"draw/2-7/single/"),
+		draw("27-triple-fl", "2–7 Triple Draw", 5, 3, 6, 5, FixedLimit, Low27, "", catalog+"draw/2-7/"),
 		draw("a5-triple-fl", "A–5 Triple Draw", 5, 3, 6, 5, FixedLimit, LowA5, "", barge+"ace-to-five-triple-draw.html"),
 		draw("badugi-fl", "Badugi", 4, 3, 6, 4, FixedLimit, Badugi, "", barge+"badugi.html"),
 		draw("badeucy-fl", "Badeucy", 5, 3, 6, 5, FixedLimit, Low27, Badugi27, barge+"badeucy.html"),
@@ -134,7 +135,23 @@ func makeProfiles() []Profile {
 		}
 		items = append(items, p)
 	}
+	for i := range items {
+		if items[i].Limit == FixedLimit {
+			items[i].Revision = CurrentRules
+		}
+	}
 	return items
+}
+
+func splitSource(size int) string {
+	switch size {
+	case 4:
+		return catalog + "omaha/high-low/"
+	case 5:
+		return catalog + "omaha/5-card-high-low/"
+	default:
+		return "https://phenompoker.com/blog/omaha-poker-rules/"
+	}
 }
 
 func Profiles() []Profile { return append([]Profile{}, profiles...) }
@@ -161,7 +178,7 @@ func Rotations() []Rotation {
 	return []Rotation{
 		{"horse", "H.O.R.S.E.", 6, 7, []string{"holdem-fl", "omaha4-hilo-fl", "razz-fl", "stud7-fl", "stud7-hilo-fl"}, pagat + "horse.html"},
 		{"8-game", "8-Game", 6, 6, []string{"27-triple-fl", "holdem-fl", "omaha4-hilo-fl", "razz-fl", "stud7-fl", "stud7-hilo-fl", "holdem-nl", "omaha4-pl"}, catalog + "8-game/"},
-		{"dealers-choice", "Dealer’s Choice preset", 6, 6, []string{"pineapple-nl", "badeucy-fl", "courchevel-hilo-pl", "stud5-fl", "badacey-fl"}, barge + "dealers-choice.html"},
+		{"dealers-choice", "Dealer’s Choice preset", 6, 6, []string{"pineapple-nl", "badeucy-fl", "courchevel-hilo-pl", "stud5-fl", "badacey-fl"}, barge},
 	}
 }
 

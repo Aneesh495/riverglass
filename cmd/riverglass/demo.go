@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"slices"
@@ -44,18 +45,34 @@ func demo(ctx context.Context, args []string) error {
 	if len(rotation.Legs) == 0 {
 		return fmt.Errorf("unknown rotation %q", *rotationID)
 	}
+	history, err := rotationExample(ctx, rotation, m, 54)
+	if rotation.ID == "8-game" {
+		for short := poker.Chips(56); errors.Is(err, errExampleStacks) && short <= 118; short += 2 {
+			history, err = rotationExample(ctx, rotation, m, short)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	return artifact.WriteJSON(*out, history)
+}
+
+var errExampleStacks = errors.New("starting stacks cannot sustain the illustrated orbit")
+
+func rotationExample(ctx context.Context, rotation poker.Rotation, m poker.Model, short poker.Chips) ([]demoHand, error) {
 	stacks := []poker.Chips{4000, 4000, 4000}
 	if rotation.ID == "8-game" {
-		stacks[0] = 54
+		stacks[0] = short
 	}
+	total := rotation.Hands * len(rotation.Legs)
 	history := []demoHand{}
-	for number := range rotation.Hands * len(rotation.Legs) {
+	for number := range total {
 		if err := ctx.Err(); err != nil {
-			return err
+			return nil, err
 		}
 		p, leg, offset, err := rotation.Resolve(uint64(number))
 		if err != nil {
-			return err
+			return nil, err
 		}
 		setup := poker.MatchSetup(p, stacks, number%len(stacks))
 		seed := uint64(12739 + number*89021)
@@ -68,19 +85,22 @@ func demo(ctx context.Context, args []string) error {
 			h, err = learnedHand(ctx, setup, seed, number, m)
 		}
 		if err != nil {
-			return fmt.Errorf("%s hand %d: %w", rotation.ID, number+1, err)
+			return nil, fmt.Errorf("%s hand %d: %w", rotation.ID, number+1, err)
 		}
 		r, done := h.Replay()
 		if !done {
-			return fmt.Errorf("walkthrough exceeded action bound")
+			return nil, fmt.Errorf("walkthrough exceeded action bound")
 		}
 		after := h.Observe(-1)
 		for i, s := range after.Seats {
 			stacks[i] = s.Stack
+			if s.Stack == 0 && number+1 < total {
+				return nil, fmt.Errorf("%w after hand %d", errExampleStacks, number+1)
+			}
 		}
 		history = append(history, demoHand{number, leg, offset, p.ID, play, r, after})
 	}
-	return artifact.WriteJSON(*out, history)
+	return history, nil
 }
 
 func learnedHand(ctx context.Context, setup poker.Setup, seed uint64, number int, model poker.Model) (*poker.Hand, error) {
@@ -146,5 +166,5 @@ func splitPotHand(ctx context.Context, setup poker.Setup, seed uint64) (*poker.H
 			}
 		}
 	}
-	return nil, fmt.Errorf("no split side-pot walkthrough matched the fixed seed window")
+	return nil, fmt.Errorf("%w for the split side-pot exercise", errExampleStacks)
 }
