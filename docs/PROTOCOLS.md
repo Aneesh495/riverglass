@@ -6,7 +6,7 @@ Run `build/riverglass equity --in examples/weighted-holdem.json`. Each range ent
 
 ## Mixed 8-Game split
 
-Run `make poker-demo` and open `build/demo-8-game.json`. Every record holds the button, prior stocks, profile ID, bot checkpoint head and projected settled view. Hands 1 to 6 use 2–7 Triple Draw. Hands 13 to 18 use fixed-limit Omaha Hi/Lo. Hand 13 uses a scripted sequence of legal raises with a short stack and an explicitly selected seed. The other 47 hands use variant-routed learned actions with the walkthrough's sizing bound. The main pot contains 108 chips, and the side pot contains 28 chips. The independent Python verifier enumerates two private and three board cards each time it checks the two separate winners. [Walkthrough](../cmd/riverglass/demo.go) · [Award audit](../scripts/audit_poker.py)
+Run `make poker-demo` and open `build/demo-8-game.json`. Every record holds the button, prior stocks, profile ID, bot checkpoint head and projected settled view. Hands 1 to 6 use 2–7 Triple Draw. Hands 13 to 18 use fixed-limit Omaha Hi/Lo. Hand 13 uses a scripted sequence of legal raises with a short stack and an explicitly selected seed. The other 47 hands use variant-routed learned actions with the walkthrough's sizing bound. In the current example the main pot contains 69 chips, and the side pot contains 50 chips. The walkthrough searches a bounded range of starting stacks for one that can complete the orbit with the demonstrated all-in. The independent Python verifier enumerates two private and three board cards each time it checks the two separate winners. [Walkthrough](../cmd/riverglass/demo.go) · [Award audit](../scripts/audit_poker.py)
 
 ## Private room and reconnect
 

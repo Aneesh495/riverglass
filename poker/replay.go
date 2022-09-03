@@ -9,7 +9,11 @@ func Reconstruct(r Replay, prefix int) (*Hand, error) {
 		prefix < 0 || prefix > len(r.Decisions) {
 		return nil, fmt.Errorf("incompatible replay or action prefix")
 	}
-	h, err := NewHand(r.Setup, r.Seed)
+	setup := r.Setup
+	if setup.RulesRevision == "" {
+		setup.RulesRevision = LegacyRules
+	}
+	h, err := NewHand(setup, r.Seed)
 	if err != nil {
 		return nil, err
 	}
