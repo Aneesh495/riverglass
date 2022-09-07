@@ -121,6 +121,26 @@ func Handler(store *TableStore, site http.Handler) http.Handler {
 		result, err := hand.ActionEV(ctx, viewer, input)
 		answer(w, result, err)
 	})
+	mux.HandleFunc("POST /api/replay/ev", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			Replay  poker.Replay    `json:"replay"`
+			Prefix  int             `json:"prefix"`
+			Options poker.EVOptions `json:"options"`
+		}
+		if !body(w, r, &input) || !reserve(w, slots) {
+			return
+		}
+		defer func() { <-slots }()
+		hand, err := poker.Reconstruct(input.Replay, input.Prefix)
+		if err != nil {
+			answer(w, nil, err)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 7*time.Second)
+		defer cancel()
+		result, err := hand.ActionEV(ctx, hand.Observe(-1).Actor, input.Options)
+		answer(w, result, err)
+	})
 	mux.HandleFunc("POST /api/equity", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
 			Scenario poker.Scenario      `json:"scenario"`

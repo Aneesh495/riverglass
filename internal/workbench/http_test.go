@@ -130,3 +130,29 @@ func TestEditorUsesPinnedDealOnlyWhenAuthorized(t *testing.T) {
 	input.DeckPrefix[2] = input.DeckPrefix[0]
 	exchange(t, handler, "POST", "/api/rooms", "", input, 422, nil)
 }
+
+func TestReplayActionEVAndPayoutUsesTheSelectedPrefix(t *testing.T) {
+	store, err := NewTableStore(nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := Handler(store, http.NotFoundHandler())
+	rec := poker.Replay{
+		Revision:  "riverglass-replay-v1",
+		Setup:     poker.Setup{Profile: "holdem-nl", Stacks: []poker.Chips{30, 30}, Stakes: poker.StandardStakes},
+		Seed:      37,
+		Decisions: []poker.Decision{{Seat: 0, Action: poker.Action{Move: poker.Fold}}},
+	}
+	rec.Setup.Stakes.Ante = 0
+	request := map[string]any{
+		"replay": rec, "prefix": 0,
+		"options": poker.EVOptions{Samples: 32, Seed: 42, Style: poker.ForcedRunout, Prizes: []float64{100, 50}},
+	}
+	var result poker.EVResult
+	exchange(t, handler, "POST", "/api/replay/ev", "", request, 200, &result)
+	if result.PayoutRule == "" || len(result.Actions) < 2 || result.Actions[0].Payout == nil {
+		t.Fatalf("missing action or payout returned from the selected prefix: %+v", result)
+	}
+	request["prefix"] = 1
+	exchange(t, handler, "POST", "/api/replay/ev", "", request, 422, nil)
+}

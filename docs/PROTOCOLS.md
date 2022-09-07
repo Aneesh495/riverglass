@@ -19,3 +19,9 @@ An illegally ordered action aborts the replay with its action index. To inspect 
 ## Locally generated evidence
 
 Use a clean checkout. `make acceptance PROFILE=diagnostic RUN_ID=first-check` creates a new evidence directory. `make verify EVIDENCE=evidence/first-check` verifies it against that checkout and its built engine. A stamped full build additionally checks the hosted main revision. Full verification reports failure while release gates remain open. A diagnostic run verifies the evidence functions with a smaller arena. [Campaign writer](../scripts/campaign.py) · [Verifier](../scripts/verify_evidence.py)
+
+## Action value and tournament prizes from a replay
+
+Open an editor record at a decision before the hand completes, then choose **Analyze this position**. The workbench uses the acting seat's cards and public observations at that prefix. As with live analysis, it redraws latent cards from a stated belief rather than treating the known editor seed as available to the acting player.
+
+To compare tournament outcomes, enter hypothetical prizes in descending order. The analyzer simulates each legal action and scores surviving stacks with the Independent Chip Model. Players knocked out in the same simulated hand rank by starting stack, with ties sharing the applicable prizes. The action report gives chip change and expected prize separately. When folding is legal, the prize estimate also shows its paired change against fold. [PokerStars ICM primer](https://www.pokerstars.com/poker/learn/lesson/icm-and-its-impact-on-tournaments/)

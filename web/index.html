@@ -106,8 +106,13 @@ As Ac @ 2; Qs Qh @ 5</textarea>
           <section class="surface detail">
             <h2>Action value</h2>
             <form id="ev-form">
+              <label>Position<select name="position" id="ev-position">
+                <option value="table">Current table</option>
+                <option value="replay" disabled>Opened editor replay</option>
+              </select></label>
               <label>Continuation<select name="style"><option value="balanced">Balanced baseline</option><option value="check-call">Check/call and stand pat</option><option value="conservative">Conservative</option><option value="pressure">Pressure</option></select></label>
-              <button type="submit" class="quiet">Compare current actions</button>
+              <label>Tournament prizes <span>Optional, largest first</span><input name="prizes" placeholder="100 60 40"></label>
+              <button type="submit" class="quiet">Compare actions</button>
             </form>
             <div id="ev-result" aria-live="polite"></div>
           </section>
@@ -125,6 +130,7 @@ As Ac @ 2; Qs Qh @ 5</textarea>
         </form>
         <section class="surface detail">
           <h2>Position</h2>
+          <button id="analyze-replay" type="button" class="text-button" hidden>Analyze this position</button>
           <div id="replay-result" aria-live="polite"><p class="muted">Complete a hand to open it here.</p></div>
         </section>
         <form id="branch-form" class="surface detail">

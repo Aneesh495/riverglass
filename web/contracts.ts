@@ -47,6 +47,6 @@ export interface Equity {
   seats: { share: Interval; primaryShare: number; secondaryShare: number; scoop: number; quarter: number; tie: number }[];
 }
 export interface ActionEV {
-  samples: number; continuation: string; belief: string;
-  actions: { action: Action; incrementalChips: Interval; versusFold?: Interval }[];
+  samples: number; continuation: string; belief: string; payoutRule?: string;
+  actions: { action: Action; incrementalChips: Interval; versusFold?: Interval; payout?: Interval; payoutVsFold?: Interval }[];
 }
