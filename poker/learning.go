@@ -61,38 +61,38 @@ func learnedCorrection(head Head, choices []Candidate, anchor int, features Feat
 	return best
 }
 
-func rolloutStack(world *Hand, actor int, action Action, style Style, seed uint64) (Chips, error) {
+func rolloutHand(world *Hand, actor int, action Action, style Style, seed uint64) (*Hand, error) {
 	branch := world.fork()
 	if err := branch.Apply(actor, action); err != nil {
-		return 0, err
+		return nil, err
 	}
 	coins := newRNG(seed ^ 0x949f5243)
 	for steps := 0; branch.phase != Complete; steps++ {
 		if steps >= 300 {
-			return 0, fmt.Errorf("continuation exceeded 300 actions")
+			return nil, fmt.Errorf("continuation exceeded 300 actions")
 		}
 		i := branch.actor
 		next := Baseline(branch.Observe(i), style, coins.Float64())
 		if err := branch.Apply(i, next); err != nil {
-			return 0, err
+			return nil, err
 		}
 	}
-	return branch.seats[actor].stack, nil
+	return branch, nil
 }
 
 func comparisonReward(h *Hand, belief drawBelief, action, anchor Action, style Style, unit Chips, seeds [2]uint64) (float64, error) {
 	var difference Chips
 	for _, seed := range seeds {
 		world := h.redeterminize(belief, seed)
-		proposal, err := rolloutStack(world, belief.viewer, action, style, seed)
+		proposal, err := rolloutHand(world, belief.viewer, action, style, seed)
 		if err != nil {
 			return 0, err
 		}
-		reference, err := rolloutStack(world, belief.viewer, anchor, style, seed)
+		reference, err := rolloutHand(world, belief.viewer, anchor, style, seed)
 		if err != nil {
 			return 0, err
 		}
-		difference += proposal - reference
+		difference += proposal.seats[belief.viewer].stack - reference.seats[belief.viewer].stack
 	}
 	return float64(difference) / (float64(len(seeds)) * float64(unit)), nil
 }

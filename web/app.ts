@@ -25,6 +25,7 @@ let room: Room | undefined;
 let credential: Credential | undefined;
 let registry: Registry | undefined;
 let exportData: unknown;
+let analysisReplay: Replay | undefined;
 let activeRequest: AbortController | undefined;
 let busy = false;
 let noticeTimer: number | undefined;
@@ -438,22 +439,61 @@ element<HTMLFormElement>("equity-form").addEventListener("submit", async event =
 });
 
 element("cancel-equity").addEventListener("click", () => activeRequest?.abort());
+function prepareReplayAnalysis(replay?: Replay): void {
+  analysisReplay = replay;
+  const position = element<HTMLSelectElement>("ev-position");
+  position.options[1].disabled = !replay;
+  if (!replay && position.value === "replay") position.value = "table";
+  element("analyze-replay").hidden = !replay;
+}
+
+element("analyze-replay").addEventListener("click", () => {
+  if (!analysisReplay) return;
+  bindTab("equity");
+  const position = element<HTMLSelectElement>("ev-position");
+  position.value = "replay";
+  position.focus();
+});
+
 element<HTMLFormElement>("ev-form").addEventListener("submit", async event => {
   event.preventDefault();
   const target = element("ev-result");
-  if (!room) { target.replaceChildren(make("p", "Open a table and choose an acting seat.")); return; }
-  const style = new FormData(event.currentTarget as HTMLFormElement).get("style");
+  const fields = new FormData(event.currentTarget as HTMLFormElement);
+  const fromReplay = fields.get("position") === "replay";
+  if (fromReplay ? !analysisReplay : !room) {
+    target.replaceChildren(make("p", fromReplay ? "Open an editor position first." : "Open a table and choose an acting seat."));
+    return;
+  }
+  const rawPrizes = String(fields.get("prizes") || "").trim();
+  const prizes = rawPrizes ? rawPrizes.split(/[\s,]+/).map(Number) : [];
+  if (prizes.some(p => !Number.isFinite(p) || p < 0)) {
+    target.replaceChildren(make("p", "Enter finite, nonnegative prizes, largest first."));
+    return;
+  }
+  const options = { samples: 360, seed: "71031", style: fields.get("style"), actions: [], prizes };
+  const replay = fromReplay ? analysisReplay : undefined;
   target.replaceChildren(make("p", "Comparing…"));
   try {
-    const result = await request<ActionEV>("/api/rooms/" + room.id + "/ev", { samples: 360, seed: "71031", style, actions: [] });
+    const result = replay
+      ? await request<ActionEV>("/api/replay/ev", { replay, prefix: replay.decisions.length, options })
+      : await request<ActionEV>("/api/rooms/" + room?.id + "/ev", options);
     target.replaceChildren(make("p", result.samples + " paired samples · " + result.continuation),
       make("p", result.belief, "muted"));
+    if (result.payoutRule) target.append(make("p", result.payoutRule, "muted"));
     for (const value of result.actions) {
       const row = make("div", "", "metric");
       const iv = value.incrementalChips;
       row.append(make("strong", moveLabel(value.action) + " · " + iv.mean.toFixed(2) + " chips"),
         make("p", "Interval " + iv.low.toFixed(2) + " to " + iv.high.toFixed(2) + " chips"));
       if (value.versusFold) row.append(make("p", "Compared with fold " + value.versusFold.mean.toFixed(2) + " chips"));
+      if (value.payout) {
+        const p = value.payout;
+        row.append(make("p", "Expected prize " + p.mean.toFixed(2) + " · interval " +
+          p.low.toFixed(2) + " to " + p.high.toFixed(2)));
+      }
+      if (value.payoutVsFold) {
+        row.append(make("p", "Prize change vs. fold " + value.payoutVsFold.mean.toFixed(2)));
+      }
       target.append(row);
     }
   } catch (error) { target.replaceChildren(make("p", (error as Error).message, "muted")); }
@@ -467,6 +507,7 @@ element<HTMLFormElement>("history-form").addEventListener("submit", async event 
   try {
     const result = await request<{ view: View; steps: number; prefix: number }>("/api/rooms/" + room.id + "/history/" + hand + (prefix ? "?prefix=" + encodeURIComponent(prefix) : ""));
     exportData = result;
+    prepareReplayAnalysis();
     renderReplay(result.view, result.prefix + " of " + result.steps + " decisions");
   } catch (error) { failure(error); }
 });
@@ -480,6 +521,7 @@ element<HTMLFormElement>("branch-form").addEventListener("submit", async event =
     const result = await request<{ view: View; replay: Replay }>("/api/replay", {
       replay, prefix: Number(body.get("prefix")), branch: action ? JSON.parse(action) : undefined });
     exportData = result.replay;
+    prepareReplayAnalysis(result.view.actor >= 0 ? result.replay : undefined);
     renderReplay(result.view, result.replay.decisions.length + " decisions");
   } catch (error) { failure(error); }
 });
