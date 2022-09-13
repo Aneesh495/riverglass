@@ -35,19 +35,7 @@ func run(ctx context.Context, args []string) error {
 			Rotations []poker.Rotation `json:"rotations"`
 		}{poker.Profiles(), poker.Rotations()})
 	case "train":
-		fs := flag.NewFlagSet("train", flag.ContinueOnError)
-		hands := fs.Int("hands", 800, "training hands per profile")
-		seed := fs.Uint64("seed", 1301, "training seed")
-		out := fs.String("out", "build/model.json", "checkpoint file")
-		revision := fs.String("policy", poker.PolicyV1, "learning revision")
-		if err := fs.Parse(args[1:]); err != nil {
-			return err
-		}
-		m, err := poker.Train(ctx, poker.TrainConfig{Seed: *seed, Hands: *hands, Revision: *revision})
-		if err != nil {
-			return err
-		}
-		return artifact.WriteJSON(*out, m)
+		return trainCommand(ctx, args[1:])
 	case "arena":
 		fs := flag.NewFlagSet("arena", flag.ContinueOnError)
 		pairs := fs.Int("pairs", 100, "mirrored pairs per profile")

@@ -97,9 +97,11 @@ func comparisonReward(h *Hand, belief drawBelief, action, anchor Action, style S
 	return float64(difference) / (float64(len(seeds)) * float64(unit)), nil
 }
 
-func trainCorrections(ctx context.Context, conf TrainConfig) (Model, error) {
-	model := Model{PolicyV2, conf.Seed, conf.Hands, make(map[string]Head, len(profiles))}
+func trainCorrections(ctx context.Context, conf TrainConfig, model Model) (Model, error) {
 	for index, p := range profiles {
+		if _, done := model.Heads[p.ID]; done {
+			continue
+		}
 		deals := newRNG(conf.Seed ^ uint64(index+1)*0x517cc1b727220a95)
 		rollouts := newRNG(conf.Seed ^ uint64(index+1)*0x94d049bb133111eb)
 		var head Head
@@ -181,7 +183,9 @@ func trainCorrections(ctx context.Context, conf TrainConfig) (Model, error) {
 				}
 			}
 		}
-		model.Heads[p.ID] = head
+		if err := finishTrainingProfile(conf, model, p.ID, head); err != nil {
+			return Model{}, err
+		}
 	}
 	return model, model.Validate()
 }
