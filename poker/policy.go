@@ -333,14 +333,24 @@ func (m Model) Validate() error {
 	}
 	for _, p := range profiles {
 		h, ok := m.Heads[p.ID]
-		if !ok || h.Updates == 0 {
+		if !ok {
 			return fmt.Errorf("missing trained policy for %s", p.ID)
 		}
-		for _, row := range append(h.Weights[:], h.Value) {
-			for _, value := range row {
-				if math.IsNaN(value) || math.IsInf(value, 0) || math.Abs(value) > 50 {
-					return fmt.Errorf("invalid policy parameters for %s", p.ID)
-				}
+		if err := validateHead(p.ID, h); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateHead(id string, head Head) error {
+	if head.Updates == 0 {
+		return fmt.Errorf("missing policy updates for %s", id)
+	}
+	for _, row := range append(head.Weights[:], head.Value) {
+		for _, value := range row {
+			if math.IsNaN(value) || math.IsInf(value, 0) || math.Abs(value) > 50 {
+				return fmt.Errorf("invalid policy parameters for %s", id)
 			}
 		}
 	}

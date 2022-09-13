@@ -10,6 +10,8 @@ type TrainConfig struct {
 	Seed     uint64
 	Hands    int
 	Revision string
+	Resume   *Model
+	Progress func(Model) error
 }
 
 type trainingDecision struct {
@@ -31,15 +33,23 @@ func Train(ctx context.Context, conf TrainConfig) (Model, error) {
 	if conf.Hands < 1 || conf.Hands > 1_000_000 {
 		return Model{}, fmt.Errorf("invalid hands per profile")
 	}
-	switch conf.Revision {
-	case PolicyV2:
-		return trainCorrections(ctx, conf)
-	case "", PolicyV1:
-	default:
+	if conf.Revision == "" {
+		conf.Revision = PolicyV1
+	}
+	if conf.Revision != PolicyV1 && conf.Revision != PolicyV2 {
 		return Model{}, fmt.Errorf("unknown training policy %q", conf.Revision)
 	}
-	model := Model{PolicyV1, conf.Seed, conf.Hands, make(map[string]Head, len(profiles))}
+	model, err := resumeTraining(conf)
+	if err != nil {
+		return Model{}, err
+	}
+	if conf.Revision == PolicyV2 {
+		return trainCorrections(ctx, conf, model)
+	}
 	for pi, p := range profiles {
+		if _, done := model.Heads[p.ID]; done {
+			continue
+		}
 		random := newRNG(conf.Seed ^ uint64(pi+1)*0x517cc1b727220a95)
 		var head Head
 		for i := range head.Weights {
@@ -114,7 +124,9 @@ func Train(ctx context.Context, conf TrainConfig) (Model, error) {
 				head.Updates++
 			}
 		}
-		model.Heads[p.ID] = head
+		if err := finishTrainingProfile(conf, model, p.ID, head); err != nil {
+			return Model{}, err
+		}
 	}
 	return model, model.Validate()
 }
