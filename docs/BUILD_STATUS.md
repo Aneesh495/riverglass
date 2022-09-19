@@ -24,8 +24,8 @@
 | G10 | Unverified | [Small games](../smallgame/solve.go), [exact Kuhn comparisons](../smallgame/solve_test.go). Expand the independent checks for the other slices. |
 | G11 | Unverified | Bounded actions and deadlines exist. Measure off-tree cost and fallback behavior. |
 | G12 | Unverified | [Seat projections](../poker/view.go) and [HTTP tests](../internal/workbench/http_test.go). Extend hidden-state invariance across training, replay and served features. |
-| G13 | Unverified | [Profile heads](../poker/campaign.go) trained under three seeds. Add frozen per-profile model probes and resumable training state. |
-| G14 | Failed | 162,000 matched hands with 6,000 per profile. Two profiles passed the profile margin. Many profiles fell short. |
+| G13 | Unverified | [Profile heads](../poker/campaign.go) trained under three seeds. Both learners resume deterministically from atomic profile checkpoints. Add final frozen model probes. |
+| G14 | Failed | 162,000 matched hands with 6,000 per profile. Two profiles passed the profile margin. The paired-correction study also finished 162,000 learned hands and 162,000 controls. Only 2–7 Single Draw cleared its performance threshold. See [the paired results](RESULTS_V2.md). |
 | G15 | Unverified | Public tendency features and toggled arena support exist. Held-out style, drift and degradation studies remain. |
 | G16 | Unverified | Browser Hold’em and HTTP private-room flows passed. Complete browser coverage by profile. |
 | G17 | Unverified | All three rotations complete in the CLI, including an independent Omaha Hi/Lo side-pot audit in 8-Game. Interactive mixed-table checks remain. |
