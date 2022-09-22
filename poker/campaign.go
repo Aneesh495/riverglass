@@ -132,26 +132,29 @@ func Train(ctx context.Context, conf TrainConfig) (Model, error) {
 }
 
 type ArenaPlan struct {
-	Pairs      int
-	Seed       uint64
-	Opponent   Style
-	AnchorOnly bool
+	Pairs         int
+	Seed          uint64
+	Opponent      Style
+	AnchorOnly    bool
+	AfterOpponent Style
+	SwitchPair    int
 }
 
 type ArenaRow struct {
-	Profile      string `json:"profile"`
-	TrainingSeed uint64 `json:"trainingSeed,string"`
-	DealSeed     uint64 `json:"dealSeed,string"`
-	Pair         int    `json:"pair"`
-	Seat         int    `json:"learnerSeat"`
-	Opponent     Style  `json:"opponent"`
-	Adapted      bool   `json:"adapted"`
-	StackBefore  Chips  `json:"stackBefore"`
-	StackAfter   Chips  `json:"stackAfter"`
-	Unit         Chips  `json:"unitChips"`
-	Decisions    int    `json:"decisions"`
-	ProfileHead  string `json:"profileHead"`
-	AnchorOnly   bool   `json:"anchorOnly,omitempty"`
+	Profile       string `json:"profile"`
+	TrainingSeed  uint64 `json:"trainingSeed,string"`
+	DealSeed      uint64 `json:"dealSeed,string"`
+	Pair          int    `json:"pair"`
+	Seat          int    `json:"learnerSeat"`
+	Opponent      Style  `json:"opponent"`
+	Adapted       bool   `json:"adapted"`
+	StackBefore   Chips  `json:"stackBefore"`
+	StackAfter    Chips  `json:"stackAfter"`
+	Unit          Chips  `json:"unitChips"`
+	Decisions     int    `json:"decisions"`
+	ProfileHead   string `json:"profileHead"`
+	AnchorOnly    bool   `json:"anchorOnly,omitempty"`
+	ObservedHands int    `json:"observedHands,omitempty"`
 }
 
 func Arena(ctx context.Context, model Model, plan ArenaPlan, adapted bool, emit func(ArenaRow) error) error {
@@ -159,12 +162,19 @@ func Arena(ctx context.Context, model Model, plan ArenaPlan, adapted bool, emit 
 		return err
 	}
 	if plan.Pairs < 1 || plan.Pairs > 1_000_000 || plan.AnchorOnly && model.Revision != PolicyV2 ||
-		plan.Opponent != Standard && plan.Opponent != Conservative && plan.Opponent != Pressure {
+		!validOpponent(plan.Opponent) {
+		return fmt.Errorf("invalid arena plan")
+	}
+	if plan.AfterOpponent != "" {
+		if !validOpponent(plan.AfterOpponent) || plan.SwitchPair < 1 || plan.SwitchPair >= plan.Pairs || plan.AfterOpponent == plan.Opponent {
+			return fmt.Errorf("invalid opponent switch")
+		}
+	} else if plan.SwitchPair != 0 {
 		return fmt.Errorf("invalid arena plan")
 	}
 	for pi, p := range profiles {
 		deals := newRNG(plan.Seed ^ uint64(pi)*0xbf58476d1ce4e5b9)
-		var prior [2]Tendencies
+		var prior [2]PublicHistory
 		for pair := range plan.Pairs {
 			if pair%32 == 0 {
 				if err := ctx.Err(); err != nil {
@@ -172,6 +182,10 @@ func Arena(ctx context.Context, model Model, plan ArenaPlan, adapted bool, emit 
 				}
 			}
 			dealSeed := deals.Uint64()
+			style := plan.Opponent
+			if plan.AfterOpponent != "" && pair >= plan.SwitchPair {
+				style = plan.AfterOpponent
+			}
 			for learner := range 2 {
 				const stack Chips = 60
 				botRandom := newRNG(dealSeed ^ 0xc3a5c85c97cb3127)
@@ -180,8 +194,10 @@ func Arena(ctx context.Context, model Model, plan ArenaPlan, adapted bool, emit 
 					return err
 				}
 				history := Tendencies{}
+				observed := 0
 				if adapted {
-					history = prior[learner]
+					history = prior[learner].Tendencies()
+					observed = prior[learner].Hands()
 				}
 				for n := 0; h.phase != Complete; n++ {
 					if n >= 250 {
@@ -201,26 +217,21 @@ func Arena(ctx context.Context, model Model, plan ArenaPlan, adapted bool, emit 
 							return err
 						}
 					} else {
-						style := plan.Opponent
 						a = Baseline(v, style, coin)
 					}
 					if err := h.Apply(i, a); err != nil {
 						return fmt.Errorf("arena %s pair %d: %w", p.ID, pair, err)
 					}
 				}
-				next := PublicTendencies(h.Observe(-1), 1-learner)
-				history.FacedBet = history.FacedBet*15/16 + next.FacedBet
-				history.Folds = history.Folds*15/16 + next.Folds
-				history.Bets = history.Bets*15/16 + next.Bets
-				history.Draws = history.Draws*15/16 + next.Draws
-				history.Drawn = history.Drawn*15/16 + next.Drawn
-				prior[learner] = history
+				if adapted {
+					prior[learner].Add(PublicTendencies(h.Observe(-1), 1-learner))
+				}
 				unit := h.setup.Stakes.Big
 				if p.Limit == FixedLimit {
 					unit *= 2
 				}
-				if err := emit(ArenaRow{p.ID, model.Seed, dealSeed, pair, learner, plan.Opponent, adapted,
-					stack, h.seats[learner].stack, unit, len(h.decisions), p.ID, plan.AnchorOnly}); err != nil {
+				if err := emit(ArenaRow{p.ID, model.Seed, dealSeed, pair, learner, style, adapted,
+					stack, h.seats[learner].stack, unit, len(h.decisions), p.ID, plan.AnchorOnly, observed}); err != nil {
 					return err
 				}
 			}
