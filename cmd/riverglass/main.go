@@ -43,6 +43,8 @@ func run(ctx context.Context, args []string) error {
 		model := fs.String("model", "build/model.json", "checkpoint file")
 		opponent := fs.String("opponent", string(poker.Standard), "baseline style")
 		adapt := fs.Bool("adapt", false, "enable observation-history features")
+		after := fs.String("after-opponent", "", "style after the matching-pair switch")
+		switchPair := fs.Int("switch-pair", 0, "zero-based matching-pair index for a style switch")
 		anchor := fs.Bool("anchor-only", false, "disable learned corrections for the v2 control")
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
@@ -52,7 +54,7 @@ func run(ctx context.Context, args []string) error {
 			return err
 		}
 		enc := json.NewEncoder(os.Stdout)
-		plan := poker.ArenaPlan{Pairs: *pairs, Seed: *seed, Opponent: poker.Style(*opponent), AnchorOnly: *anchor}
+		plan := poker.ArenaPlan{Pairs: *pairs, Seed: *seed, Opponent: poker.Style(*opponent), AnchorOnly: *anchor, AfterOpponent: poker.Style(*after), SwitchPair: *switchPair}
 		return poker.Arena(ctx, m, plan, *adapt, func(row poker.ArenaRow) error { return enc.Encode(row) })
 	case "equity":
 		fs := flag.NewFlagSet("equity", flag.ContinueOnError)

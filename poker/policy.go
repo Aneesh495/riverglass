@@ -206,6 +206,9 @@ func viewStrength(v View) float64 {
 }
 
 func Baseline(v View, style Style, coin float64) Action {
+	if style == CallHeavy || style == Polarized {
+		return heldOutAction(v, style, coin)
+	}
 	if v.Phase == Drawing || style == ForcedRunout {
 		if v.Phase == Drawing && style != ForcedRunout {
 			return Action{Move: Discard, Indices: discardPlan(v)}
