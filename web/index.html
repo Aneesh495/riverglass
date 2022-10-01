@@ -111,8 +111,15 @@ As Ac @ 2; Qs Qh @ 5</textarea>
                 <option value="replay" disabled>Opened editor replay</option>
               </select></label>
               <label>Continuation<select name="style"><option value="balanced">Balanced baseline</option><option value="check-call">Check/call and stand pat</option><option value="conservative">Conservative</option><option value="pressure">Pressure</option></select></label>
+              <div class="fields">
+                <label>Samples<input name="samples" type="number" value="360" min="32" max="2000" step="1" required></label>
+                <label>Extra raise to <span>Optional chips</span><input name="raiseTo" type="number" min="1" step="1" placeholder="12"></label>
+              </div>
               <label>Tournament prizes <span>Optional, largest first</span><input name="prizes" placeholder="100 60 40"></label>
-              <button type="submit" class="quiet">Compare actions</button>
+              <div class="button-row">
+                <button type="submit" class="quiet">Compare actions</button>
+                <button type="button" id="cancel-ev" class="quiet" hidden>Cancel</button>
+              </div>
             </form>
             <div id="ev-result" aria-live="polite"></div>
           </section>

@@ -27,6 +27,7 @@ let registry: Registry | undefined;
 let exportData: unknown;
 let analysisReplay: Replay | undefined;
 let activeRequest: AbortController | undefined;
+let activeEV: AbortController | undefined;
 let busy = false;
 let noticeTimer: number | undefined;
 let selected = new Set<number>();
@@ -455,6 +456,7 @@ element("analyze-replay").addEventListener("click", () => {
   position.focus();
 });
 
+element("cancel-ev").addEventListener("click", () => activeEV?.abort());
 element<HTMLFormElement>("ev-form").addEventListener("submit", async event => {
   event.preventDefault();
   const target = element("ev-result");
@@ -470,13 +472,26 @@ element<HTMLFormElement>("ev-form").addEventListener("submit", async event => {
     target.replaceChildren(make("p", "Enter finite, nonnegative prizes, largest first."));
     return;
   }
-  const options = { samples: 360, seed: "71031", style: fields.get("style"), actions: [], prizes };
+  activeEV?.abort();
+  const controller = new AbortController();
+  activeEV = controller;
+  const amount = fields.get("raiseTo");
+  const extraActions = amount ? [{ move: "raise", to: Number(amount) }] : [];
+  const options = { samples: Number(fields.get("samples")), seed: "71031", style: fields.get("style"), actions: [], prizes, extraActions };
   const replay = fromReplay ? analysisReplay : undefined;
+  const liveId = room?.id;
+  const liveVersion = room?.version;
+  element("cancel-ev").hidden = false;
   target.replaceChildren(make("p", "Comparing…"));
   try {
     const result = replay
-      ? await request<ActionEV>("/api/replay/ev", { replay, prefix: replay.decisions.length, options })
-      : await request<ActionEV>("/api/rooms/" + room?.id + "/ev", options);
+      ? await request<ActionEV>("/api/replay/ev", { replay, prefix: replay.decisions.length, options }, controller.signal)
+      : await request<ActionEV>("/api/rooms/" + liveId + "/ev", options, controller.signal);
+    if (activeEV !== controller) return;
+    if (replay ? analysisReplay !== replay : room?.id !== liveId || room?.version !== liveVersion) {
+      target.replaceChildren(make("p", "Position changed during analysis. Run the comparison again.", "muted"));
+      return;
+    }
     target.replaceChildren(make("p", result.samples + " paired samples · " + result.continuation),
       make("p", result.belief, "muted"));
     if (result.payoutRule) target.append(make("p", result.payoutRule, "muted"));
@@ -496,7 +511,17 @@ element<HTMLFormElement>("ev-form").addEventListener("submit", async event => {
       }
       target.append(row);
     }
-  } catch (error) { target.replaceChildren(make("p", (error as Error).message, "muted")); }
+  } catch (error) {
+    if (activeEV === controller) {
+      const reason = controller.signal.aborted ? "Comparison canceled." : (error as Error).message;
+      target.replaceChildren(make("p", reason, "muted"));
+    }
+  } finally {
+    if (activeEV === controller) {
+      activeEV = undefined;
+      element("cancel-ev").hidden = true;
+    }
+  }
 });
 
 element<HTMLFormElement>("history-form").addEventListener("submit", async event => {

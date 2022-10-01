@@ -239,3 +239,25 @@ func TestPairedLearnerDeterministicRouting(t *testing.T) {
 		t.Fatal("the learned correction did not reach action selection")
 	}
 }
+
+func TestOffTreeActionIsComparedAndBounded(t *testing.T) {
+	hand := needHand(t, setup("holdem-nl", 50, 50), 543)
+	opts := EVOptions{Samples: 32, Seed: 83, Style: ForcedRunout, ExtraActions: []Action{
+		{Move: Raise, To: 12}, {Move: Raise, To: 12},
+	}}
+	pre := hand.Observe(hand.actor)
+	result, err := hand.ActionEV(context.Background(), hand.actor, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Actions) != len(Choices(pre))+1 || result.Actions[len(result.Actions)-1].Action.To != 12 {
+		t.Fatalf("expected one comparison for the additional raise: %+v", result.Actions)
+	}
+	if !reflect.DeepEqual(pre, hand.Observe(hand.actor)) {
+		t.Fatal("EV changed the live action state")
+	}
+	opts.ExtraActions = []Action{{Move: Raise, To: 51}}
+	if _, err = hand.ActionEV(context.Background(), hand.actor, opts); err == nil {
+		t.Fatal("accepted a raise beyond the stack")
+	}
+}

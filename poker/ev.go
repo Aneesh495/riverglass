@@ -25,11 +25,12 @@ type EVResult struct {
 }
 
 type EVOptions struct {
-	Samples int       `json:"samples"`
-	Seed    uint64    `json:"seed,string"`
-	Style   Style     `json:"style"`
-	Actions []Action  `json:"actions"`
-	Prizes  []float64 `json:"prizes,omitempty"`
+	Samples      int       `json:"samples"`
+	Seed         uint64    `json:"seed,string"`
+	Style        Style     `json:"style"`
+	Actions      []Action  `json:"actions"`
+	Prizes       []float64 `json:"prizes,omitempty"`
+	ExtraActions []Action  `json:"extraActions,omitempty"`
 }
 
 type statistic struct {
@@ -54,7 +55,7 @@ func (s statistic) interval() Interval {
 
 func (h *Hand) ActionEV(ctx context.Context, viewer int, o EVOptions) (EVResult, error) {
 	if viewer < 0 || viewer != h.actor || h.phase == Complete ||
-		o.Samples < 32 || o.Samples > 2000 || len(o.Actions) > 12 {
+		o.Samples < 32 || o.Samples > 2000 || len(o.Actions)+len(o.ExtraActions) > 12 {
 		return EVResult{}, fmt.Errorf("action EV requires an acting seat, 32–2000 samples and at most 12 actions")
 	}
 	switch o.Style {
@@ -78,6 +79,18 @@ func (h *Hand) ActionEV(ctx context.Context, viewer int, o EVOptions) (EVResult,
 			o.Actions = append(o.Actions, choice.Action)
 		}
 	}
+	actions := slices.Clone(o.Actions)
+	for _, want := range o.ExtraActions {
+		if !slices.ContainsFunc(actions, func(got Action) bool {
+			return want.Move == got.Move && want.To == got.To && slices.Equal(want.Indices, got.Indices)
+		}) {
+			actions = append(actions, want)
+		}
+	}
+	if len(actions) > 12 {
+		return EVResult{}, fmt.Errorf("comparison exceeds 12 unique actions")
+	}
+	o.Actions = actions
 	foldIndex := slices.IndexFunc(o.Actions, func(a Action) bool { return a.Move == Fold })
 	means, paired := make([]statistic, len(o.Actions)), make([]statistic, len(o.Actions))
 	gains := make([]float64, len(o.Actions))
