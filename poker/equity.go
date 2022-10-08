@@ -214,8 +214,8 @@ func Equity(ctx context.Context, scenario Scenario, options EquityOptions) (Equi
 		return EquityResult{}, fmt.Errorf("invalid equity budget or sample count")
 	}
 	exact := options.Samples == 0
-	if exact && (scenario.DrawsRemaining > 0 || e.profile.Discard != "" && e.handSize == 3) {
-		return EquityResult{}, fmt.Errorf("select sampled equity for future discard decisions")
+	if exact && scenario.DrawsRemaining > 1 {
+		return EquityResult{}, fmt.Errorf("select sampled equity for multiple remaining draws")
 	}
 	acc := equityAccum{outcomes: make([]equityMoments, len(e.ranges))}
 	attempts := 0
@@ -261,7 +261,15 @@ func (e equityCase) exact(hands []Cards, used cardMask, seat int, weight float64
 		return nil
 	}
 	pool := unmasked(e.profile.MinRank, used)
-	widths := append([]int{e.boardFuture}, e.seatFuture...)
+	if e.scenario.DrawsRemaining == 1 {
+		return e.exactFinalDraw(hands, pool, weight, consume, acc)
+	}
+	boardWidths := []int{e.boardFuture}
+	if e.handSize == 3 && e.profile.Discard == AfterFlop && len(e.scenario.Board) == 0 {
+		// A Crazy Pineapple discard reacts to the flop only.
+		boardWidths = []int{3, 2}
+	}
+	widths := append(boardWidths, e.seatFuture...)
 	var run func(int, cardMask) error
 	board := e.scenario.Board.Clone()
 	current := make([]Cards, len(hands))
@@ -273,7 +281,11 @@ func (e equityCase) exact(hands []Cards, used cardMask, seat int, weight float64
 			if err := consume(); err != nil {
 				return err
 			}
-			acc.add(e.profile, current, board, weight)
+			outcome := current
+			if e.handSize == 3 && e.profile.Discard != "" {
+				outcome = e.communityDiscards(current, board)
+			}
+			acc.add(e.profile, outcome, board, weight)
 			return nil
 		}
 		n := widths[group]
@@ -292,14 +304,14 @@ func (e equityCase) exact(hands []Cards, used cardMask, seat int, weight float64
 				return
 			}
 			subset, _ := maskOf(e.profile.MinRank, cards)
-			if group == 0 {
+			if group < len(boardWidths) {
 				size := len(board)
 				board = append(board, cards...)
 				failure = run(group+1, unavailable|subset)
 				board = board[:size]
 				return
 			}
-			i := group - 1
+			i := group - len(boardWidths)
 			size := len(current[i])
 			current[i] = append(current[i], cards...)
 			failure = run(group+1, unavailable|subset)
@@ -366,15 +378,7 @@ func (e equityCase) sample(hands []Cards, o EquityOptions, consume func() error,
 			stub = stub[n:]
 		}
 		if e.profile.Discard != "" && e.handSize == 3 {
-			visible := Cards{}
-			if e.profile.Discard == AfterFlop {
-				visible = board[:3]
-			}
-			for i := range hands {
-				view := View{Profile: e.profile, Viewer: 0, Board: visible, Seats: []SeatView{{Hole: hands[i]}}}
-				discard := discardPlan(view)[0]
-				hands[i] = append(hands[i][:discard], hands[i][discard+1:]...)
-			}
+			hands = e.communityDiscards(hands, board)
 		}
 		if e.scenario.DrawsRemaining > 0 {
 			h := Hand{profile: e.profile, rng: rng, deck: stub, phase: Drawing, seats: make([]seat, len(hands))}

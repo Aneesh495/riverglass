@@ -44,7 +44,7 @@ variants: $(BIN)
 rules-check: | build/tmp
 	RIVERGLASS_EXHAUSTIVE=1 go test -count=1 -v ./poker -run 'TestFive|TestBadugi|TestLow|TestEachProfile|TestOmaha|TestStreet|TestDraw|TestSplit|TestFolded|TestFixed|TestStud|TestLedger'
 equity-check: $(BIN)
-	go test -count=1 -v ./poker -run 'TestJoint|TestRepresentative|TestIncrement'
+	go test -count=1 -v ./poker -run 'TestJoint|TestRepresentative|TestIncrement|TestExactFinalDraw|TestOffTree|TestICMAction'
 	$(BIN) equity --in examples/weighted-holdem.json
 solve-small: $(BIN)
 	$(BIN) solve-small --iterations 25000
