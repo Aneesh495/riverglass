@@ -261,3 +261,34 @@ func TestOffTreeActionIsComparedAndBounded(t *testing.T) {
 		t.Fatal("accepted a raise beyond the stack")
 	}
 }
+
+func TestExactFinalDrawNormalizesByAssignment(t *testing.T) {
+	weak := weighted("2c 3d 4h 5s Kc", 1)
+	pat := weighted("2c 3d 4h 5s 7h", 1)
+	opponent := weighted("2d 3h 4s 6c 8d", 1)
+	available := (cardMask(1) << cards("9s")[0])
+	for _, hand := range []WeightedHand{weak, pat, opponent} {
+		mask, err := maskOf(2, hand.Cards)
+		if err != nil {
+			t.Fatal(err)
+		}
+		available |= mask
+	}
+	s := Scenario{Profile: "27-single-nl", Dead: unmasked(2, available), DrawsRemaining: 1,
+		Seats: []RangeSeat{{Range: []WeightedHand{weak, pat}}, {Range: []WeightedHand{opponent}}}}
+	exact, err := Equity(context.Background(), s, EquityOptions{Budget: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exact.Deals != 3 || math.Abs(exact.Seats[0].Share.Mean-.75) > 1e-12 {
+		t.Fatalf("each starting assignment needs its own normalized draw distribution: %+v", exact)
+	}
+	sampled, err := Equity(context.Background(), s, EquityOptions{Samples: 8000, Budget: 9000, Seed: 897})
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := sampled.Seats[0].Share
+	if i.Low > .75 || i.High < .75 || math.Abs(i.Mean-.75) > .018 {
+		t.Fatalf("sampled draw disagrees with the 3/4 independent outcome: %+v", i)
+	}
+}

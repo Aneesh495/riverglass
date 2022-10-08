@@ -29,3 +29,9 @@ To compare tournament outcomes, enter hypothetical prizes in descending order. T
 ## Resuming training
 
 Supply `--progress build/training-progress.json` to the `train` command. The trainer writes one atomic checkpoint after each completed profile. Run the same command with `--resume` to reuse its completed profiles. The engine digest, seed, policy revision and hands per profile must match. A partly trained profile restarts from its original deterministic seed.
+
+## Exact final-draw equity
+
+A single remaining draw can be enumerated under the existing published replacement policy when the stub has enough cards for every feasible starting assignment. A starting hand that stands pat receives the same prior mass as an equally weighted hand with many possible replacements. Each starting assignment normalizes its own runouts.
+
+Exact Pineapple equity applies the discard at its defined stage. Before the Crazy Pineapple flop, exact calculations distinguish which three board cards inform the discard from the two later cards. Multiple remaining draws and final draws that need a recycle use the sampled path.
