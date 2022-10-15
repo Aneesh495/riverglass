@@ -182,6 +182,15 @@ def verify(bundle, expected, engine):
     require({row["game"] for row in games} == {"kuhn", "community-split", "exposed-stud", "private-draw"}
             and all(row["iterations"] == 25000 and 0 <= row["nashConv"] < .01 for row in games),
             "missing or unconverged small-game result")
+    for game in games:
+        strategy = game["strategy"]
+        require(len(strategy) == game["informationSets"] and
+                len({entry["key"] for entry in strategy}) == len(strategy), "incomplete strategy export")
+        for entry in strategy:
+            probabilities = entry["probabilities"]
+            require(entry["player"] in (0, 1) and len(entry["actions"]) == len(probabilities) and probabilities
+                    and all(0 <= value <= 1 for value in probabilities)
+                    and abs(math.fsum(probabilities) - 1) < 1e-10, "invalid information-set strategy")
     require(len(read(bundle / "ENVIRONMENT.json")["toolchain"]) > 0, "missing toolchain record")
     passes = read_arena(bundle, profiles, cfg["pairs"])
     rotations, replays = check_walkthrough(bundle, stored_registry, engine)
