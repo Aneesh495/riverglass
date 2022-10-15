@@ -5,15 +5,33 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 )
 
 type Result struct {
-	Game            string     `json:"game"`
-	Iterations      int        `json:"iterations"`
-	InformationSets int        `json:"informationSets"`
-	AverageValue    float64    `json:"averageValueToSeatOne"`
-	BestResponse    [2]float64 `json:"bestResponseValues"`
-	NashConv        float64    `json:"nashConv"`
+	Game            string                   `json:"game"`
+	Iterations      int                      `json:"iterations"`
+	InformationSets int                      `json:"informationSets"`
+	AverageValue    float64                  `json:"averageValueToSeatOne"`
+	BestResponse    [2]float64               `json:"bestResponseValues"`
+	NashConv        float64                  `json:"nashConv"`
+	Strategy        []InformationSetStrategy `json:"strategy"`
+}
+
+type InformationSetStrategy struct {
+	Key           string    `json:"key"`
+	Player        int       `json:"player"`
+	Actions       []string  `json:"actions"`
+	Probabilities []float64 `json:"probabilities"`
+}
+
+func exportStrategy(sets map[string]*infoset) []InformationSetStrategy {
+	out := make([]InformationSetStrategy, 0, len(sets))
+	for key, info := range sets {
+		out = append(out, InformationSetStrategy{key, info.player, slices.Clone(info.actions), slices.Clone(info.strategy)})
+	}
+	slices.SortFunc(out, func(a, b InformationSetStrategy) int { return strings.Compare(a.Key, b.Key) })
+	return out
 }
 
 func traverse(n *node, sets map[string]*infoset, reach [2]float64, chance float64) float64 {
@@ -89,7 +107,7 @@ func Solve(ctx context.Context, iterations int) ([]Result, error) {
 			normalize(set.strategy, set.cumulative)
 		}
 		res := Result{Game: string(g), Iterations: iterations, InformationSets: len(sets),
-			AverageValue: expected(root, sets, -1, nil)}
+			AverageValue: expected(root, sets, -1, nil), Strategy: exportStrategy(sets)}
 		for i := range 2 {
 			res.BestResponse[i] = bestRespond(root, sets, i)
 		}
