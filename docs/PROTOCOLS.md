@@ -35,3 +35,18 @@ Supply `--progress build/training-progress.json` to the `train` command. The tra
 A single remaining draw can be enumerated under the existing published replacement policy when the stub has enough cards for every feasible starting assignment. A starting hand that stands pat receives the same prior mass as an equally weighted hand with many possible replacements. Each starting assignment normalizes its own runouts.
 
 Exact Pineapple equity applies the discard at its defined stage. Before the Crazy Pineapple flop, exact calculations distinguish which three board cards inform the discard from the two later cards. Multiple remaining draws and final draws that need a recycle use the sampled path.
+
+
+## Timed play tables
+
+Select an optional turn clock before starting a Play table. The server starts
+the timer after the previous action and any intervening bot actions. A timed
+out seat checks where possible, folds when facing a wager, or discards the
+minimum number of cards in index order. The draw default stands pat when
+allowed. Pause saves the current budget and resume uses the remaining time.
+An unpaused deadline survives a service restart, including elapsed downtime.
+A timeout and a submitted action cannot both consume the same turn version.
+
+Run `make smoke` to exercise an unattended timeout through the native HTTP
+listener. The controlled-clock tests also verify pause, restart and the
+deadline race without waiting for wall time.
