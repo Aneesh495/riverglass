@@ -42,6 +42,8 @@
                 <div class="pot">POT <strong id="pot">0</strong></div>
                 <div id="board" class="cards board" aria-label="Board"></div>
                 <p id="stage" role="status">Waiting for a deal</p>
+                <p id="turn-clock" role="timer" hidden></p>
+                <p id="last-timeout" role="status" hidden></p>
               </div>
             </div>
             <div id="actions" class="actions" aria-label="Legal actions"></div>
@@ -61,6 +63,7 @@
                 <label>Mode<select name="mode"><option value="play">Play</option><option value="editor">Manual editor</option></select></label>
                 <label>Human seats<input name="humans" type="number" min="1" max="10" value="1" required></label>
               </div>
+              <label id="play-clock">Turn clock<select name="turnSeconds"><option value="0">Off</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="120">2 minutes</option></select></label>
               <label id="editor-seed" hidden>Deal seed<input name="seed" inputmode="numeric" value="7" pattern="[0-9]+"></label>
               <label id="editor-deck" hidden>Known cards in dealing order <span>Optional. Include burn cards if the list reaches a community street.</span><input name="deckPrefix" placeholder="As Ks Ad Kd"></label>
               <button type="submit" class="primary">Deal a hand</button>

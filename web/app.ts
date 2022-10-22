@@ -29,6 +29,7 @@ let analysisReplay: Replay | undefined;
 let activeRequest: AbortController | undefined;
 let activeEV: AbortController | undefined;
 let busy = false;
+let receivedRoomAt = 0;
 let noticeTimer: number | undefined;
 let selected = new Set<number>();
 const table = element<HTMLFormElement>("lobby");
@@ -83,6 +84,7 @@ function setupFields(): void {
   humans.max = editing ? "1" : seats.value;
   humans.value = String(Math.min(Number(humans.value), Number(humans.max)));
   humans.disabled = editing;
+  element("play-clock").hidden = editing;
   element("editor-seed").hidden = !editing;
   element("editor-deck").hidden = !editing;
 }
@@ -102,6 +104,8 @@ function deactivate(): void {
   element("room-id").textContent = "";
   element("pot").textContent = "0";
   element("stage").textContent = "Waiting for a deal";
+  renderClock();
+  element("last-timeout").hidden = true;
   element("rotation").textContent = "";
   element("board").replaceChildren(...Array.from({ length: 5 }, () => card("", undefined, true)));
   element("history").replaceChildren(make("li", "No actions yet"));
@@ -191,9 +195,25 @@ function renderSettlements(v: View, target: HTMLElement): void {
   }
 }
 
+function renderClock(): void {
+  const node = element("turn-clock");
+  const clock = room?.clock;
+  node.hidden = !clock;
+  if (!clock) return;
+  const elapsed = room?.paused ? 0 : performance.now() - receivedRoomAt;
+  const seconds = Math.max(0, Math.ceil((clock.remainingMillis - elapsed) / 1000));
+  const display = seconds > 0 ? seconds + " s left" : "Time expired";
+  if (node.textContent !== display) node.textContent = display;
+}
+
 function renderTable(focus = false): void {
   if (!room) return;
   const r = room, v = r.view;
+  receivedRoomAt = performance.now();
+  renderClock();
+  const timeout = element("last-timeout");
+  timeout.hidden = !r.lastTimeout;
+  timeout.textContent = r.lastTimeout ? "Seat " + (r.lastTimeout.seat + 1) + " timed out · " + r.lastTimeout.action : "";
   element("game-name").textContent = v.profile.name;
   element("game-detail").textContent = (v.profile.secondary ? "Split pot · " : "") + v.profile.limit.replaceAll("-", " ") + " · Hand " + (r.handNumber + 1);
   element("room-id").textContent = r.mode === "editor" ? "Editor" : r.id.slice(0, 7);
@@ -311,10 +331,10 @@ async function mutate(command: string, action?: Action): Promise<void> {
 }
 
 async function poll(): Promise<void> {
-  if (!credential || busy || !room || room.humanSeats === 1) return;
+  if (!credential || busy || !room || room.humanSeats === 1 && !room.clock) return;
   try {
     const next = await request<Room>("/api/rooms/" + credential.id);
-    if (room && next.id === room.id && next.version > room.version) {
+    if (!busy && room && next.id === room.id && next.version > room.version) {
       next.invites = room.invites;
       room = next;
       selected.clear();
@@ -371,7 +391,7 @@ table.addEventListener("submit", async event => {
   try {
     const created = await request<Room>("/api/rooms", { game: String(data.get("game")), mode,
       seats: Number(data.get("seats")), humans: mode === "editor" ? 1 : Number(data.get("humans")),
-      stack: Number(data.get("stack")), seed: mode === "editor" ? String(data.get("seed") || "0") : "0",
+      stack: Number(data.get("stack")), turnSeconds: mode === "play" ? Number(data.get("turnSeconds")) : 0, seed: mode === "editor" ? String(data.get("seed") || "0") : "0",
       deckPrefix: mode === "editor" && data.get("deckPrefix") ? cards(String(data.get("deckPrefix"))) : undefined });
     const host = created.invites?.find(invite => invite.seat === 0);
     if (!host) throw new Error("Table opened without a host credential");
@@ -575,6 +595,7 @@ async function start(): Promise<void> {
     } catch (error) { deactivate(); failure(error); }
   }
   window.setInterval(() => void poll(), 1800);
+  window.setInterval(renderClock, 250);
 }
 
 function deactivateVisuals(): void {

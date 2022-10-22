@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -57,6 +58,9 @@ func serve(ctx context.Context, args []string) error {
 		defer cancel()
 		_ = server.Shutdown(shutdown)
 	}()
+	clockContext, stopClocks := context.WithCancel(ctx)
+	defer stopClocks()
+	go store.RunTurnClocks(clockContext, func(err error) { log.Print(err) })
 	fmt.Printf("Riverglass listening at http://%s\n", listener.Addr())
 	err = server.Serve(listener)
 	if errors.Is(err, http.ErrServerClosed) {

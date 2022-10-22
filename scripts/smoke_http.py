@@ -4,6 +4,7 @@ import pathlib
 import select
 import subprocess
 import tempfile
+import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -104,6 +105,24 @@ def exercise(port):
     print(f"HTTP checked all 27 profiles in both modes and {total} hands through the three live rotations.")
 
 
+def exercise_clock(port):
+    opened = request(port, "/api/rooms", {"game": "holdem-nl", "seats": 2, "humans": 2,
+                    "stack": 80, "mode": "play", "turnSeconds": 5})
+    route = "/api/rooms/" + opened["id"]
+    token = opened["invites"][0]["token"]
+    assert opened["clock"]["remainingMillis"] > 0
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        current = request(port, route, token=token)
+        if current["version"] != opened["version"]:
+            assert current["view"]["phase"] == "complete"
+            assert current["lastTimeout"] == {"seat": 0, "action": "fold"}
+            print("HTTP clock expired without a player action and committed the timeout fold.")
+            return
+        time.sleep(0.1)
+    raise RuntimeError("timed table did not advance before the deadline")
+
+
 def main():
     with tempfile.TemporaryDirectory(dir=ROOT / "build") as folder:
         engine = ROOT / "build/riverglass"
@@ -120,7 +139,9 @@ def main():
             prefix = "Riverglass listening at http://127.0.0.1:"
             if not line.startswith(prefix):
                 raise RuntimeError(f"test server did not listen on loopback: {line!r}")
-            exercise(int(line.removeprefix(prefix)))
+            port = int(line.removeprefix(prefix))
+            exercise(port)
+            exercise_clock(port)
         finally:
             if process.poll() is None:
                 process.terminate()

@@ -40,6 +40,7 @@ export interface Room {
   legOffset: number; handsPerLeg: number; botPolicy: string;
   history: { number: number; profile: string; decisions: number }[];
   invites?: Invitation[]; editorRecord?: Replay;
+  clock?: { seconds: number; remainingMillis: number }; lastTimeout?: { seat: number; action: Move };
 }
 export interface Interval { mean: number; low: number; high: number }
 export interface Equity {

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 
 	"riverglass/internal/artifact"
 	"riverglass/poker"
@@ -19,13 +20,14 @@ const maxRooms = 64
 const maxHistory = 128
 
 type Create struct {
-	Game       string      `json:"game"`
-	Seats      int         `json:"seats"`
-	Humans     int         `json:"humans"`
-	Stack      poker.Chips `json:"stack"`
-	Mode       string      `json:"mode"`
-	Seed       uint64      `json:"seed,string"`
-	DeckPrefix poker.Cards `json:"deckPrefix,omitempty"`
+	Game        string      `json:"game"`
+	Seats       int         `json:"seats"`
+	Humans      int         `json:"humans"`
+	Stack       poker.Chips `json:"stack"`
+	Mode        string      `json:"mode"`
+	Seed        uint64      `json:"seed,string"`
+	TurnSeconds int         `json:"turnSeconds,omitempty"`
+	DeckPrefix  poker.Cards `json:"deckPrefix,omitempty"`
 }
 
 type Invite struct {
@@ -40,6 +42,8 @@ type RoomState struct {
 	Mode        string        `json:"mode"`
 	HumanSeats  int           `json:"humanSeats"`
 	Paused      bool          `json:"paused"`
+	Clock       *TurnClock    `json:"clock,omitempty"`
+	LastTimeout *TurnTimeout  `json:"lastTimeout,omitempty"`
 	View        poker.View    `json:"view"`
 	HandNumber  int           `json:"handNumber"`
 	Leg         int           `json:"leg"`
@@ -59,15 +63,18 @@ type HandSummary struct {
 }
 
 type snapshot struct {
-	ID      string         `json:"id"`
-	Conf    Create         `json:"conf"`
-	Tokens  []string       `json:"tokens"`
-	Number  int            `json:"number"`
-	Replay  poker.Replay   `json:"replay"`
-	History []poker.Replay `json:"history"`
-	Version uint64         `json:"version"`
-	Paused  bool           `json:"paused"`
-	BotSeed uint64         `json:"botSeed,string"`
+	ID             string         `json:"id"`
+	Conf           Create         `json:"conf"`
+	Tokens         []string       `json:"tokens"`
+	Number         int            `json:"number"`
+	Replay         poker.Replay   `json:"replay"`
+	History        []poker.Replay `json:"history"`
+	Version        uint64         `json:"version"`
+	Paused         bool           `json:"paused"`
+	DeadlineMillis int64          `json:"deadlineMillis,omitempty"`
+	PausedMillis   int64          `json:"pausedMillis,omitempty"`
+	LastTimeout    *TurnTimeout   `json:"lastTimeout,omitempty"`
+	BotSeed        uint64         `json:"botSeed,string"`
 }
 
 type room struct {
@@ -81,6 +88,7 @@ type TableStore struct {
 	rooms     map[string]*room
 	model     *poker.Model
 	directory string
+	now       func() time.Time
 }
 
 func NewTableStore(model *poker.Model, directory string) (*TableStore, error) {
@@ -89,7 +97,7 @@ func NewTableStore(model *poker.Model, directory string) (*TableStore, error) {
 			return nil, err
 		}
 	}
-	s := &TableStore{rooms: make(map[string]*room), model: model, directory: directory}
+	s := &TableStore{rooms: make(map[string]*room), model: model, directory: directory, now: time.Now}
 	if directory == "" {
 		return s, nil
 	}
@@ -112,7 +120,7 @@ func NewTableStore(model *poker.Model, directory string) (*TableStore, error) {
 			return nil, fmt.Errorf("restore %s: %w", entry.Name(), err)
 		}
 		if entry.Name() != saved.ID+".json" || len(saved.ID) != 24 ||
-			len(saved.Tokens) != saved.Conf.Humans || len(saved.History) != saved.Number || saved.Number >= maxHistory {
+			!validTurnClock(saved.Conf) || len(saved.Tokens) != saved.Conf.Humans || len(saved.History) != saved.Number || saved.Number >= maxHistory {
 			return nil, fmt.Errorf("invalid saved room %s", entry.Name())
 		}
 		p, rotation, err := resolved(saved.Conf, saved.Number)
@@ -161,7 +169,7 @@ func (s *TableStore) create(c Create) (RoomState, error) {
 		return RoomState{}, fmt.Errorf("room capacity reached")
 	}
 	if c.Seats < 2 || c.Seats > 10 || c.Humans < 1 || c.Humans > c.Seats ||
-		c.Stack < 2 || c.Stack > 100000 || c.Mode != "play" && c.Mode != "editor" {
+		c.Stack < 2 || c.Stack > 100000 || !validTurnClock(c) || c.Mode != "play" && c.Mode != "editor" {
 		return RoomState{}, fmt.Errorf("invalid room configuration")
 	}
 	if c.Mode == "editor" && c.Humans != 1 || c.Mode == "play" && (c.Seed != 0 || len(c.DeckPrefix) > 0) {
@@ -198,6 +206,7 @@ func (s *TableStore) create(c Create) (RoomState, error) {
 	if err = s.pump(session); err != nil {
 		return RoomState{}, err
 	}
+	session.refreshClock(s.now().UnixMilli())
 	if err = s.save(session); err != nil {
 		return RoomState{}, err
 	}
@@ -229,7 +238,7 @@ func (s *TableStore) authorized(id, token string) (*room, int, error) {
 
 func (s *TableStore) state(r *room, seat int) RoomState {
 	out := RoomState{ID: r.ID, Version: r.Version, Game: r.Conf.Game, Mode: r.Conf.Mode, HumanSeats: r.Conf.Humans,
-		Paused: r.Paused, View: r.hand.Observe(seat), HandNumber: r.Number,
+		Paused: r.Paused, Clock: r.clock(s.now().UnixMilli()), LastTimeout: r.LastTimeout, View: r.hand.Observe(seat), HandNumber: r.Number,
 		Rotation: []string{}, History: []HandSummary{}, BotPolicy: "balanced baseline"}
 	if s.model != nil {
 		out.BotPolicy = fmt.Sprintf("%s/%s · seed %d", s.model.Revision, out.View.Profile.ID, s.model.Seed)
@@ -299,6 +308,10 @@ type Mutation struct {
 }
 
 func (s *TableStore) mutate(r *room, seat int, m Mutation) (RoomState, error) {
+	now := s.now().UnixMilli()
+	if err := s.expire(r, now); err != nil {
+		return RoomState{}, err
+	}
 	if m.Version != r.Version {
 		return RoomState{}, fmt.Errorf("table changed; refresh and retry")
 	}
@@ -319,7 +332,10 @@ func (s *TableStore) mutate(r *room, seat int, m Mutation) (RoomState, error) {
 		if seat != 0 {
 			return RoomState{}, fmt.Errorf("only seat 1 controls the table")
 		}
-		fork.Paused = m.Command == "pause"
+		if (m.Command == "pause") == r.Paused {
+			return s.state(r, seat), nil
+		}
+		fork.togglePause(now)
 	case "next":
 		v := r.hand.Observe(-1)
 		past, complete := r.hand.Replay()
@@ -338,6 +354,7 @@ func (s *TableStore) mutate(r *room, seat int, m Mutation) (RoomState, error) {
 			return RoomState{}, err
 		}
 		fork.Number++
+		fork.LastTimeout = nil
 		fork.History = append(slices.Clone(r.History), past)
 		fork.hand, err = poker.NewHand(poker.MatchSetup(p, stack, (v.Button+1)%len(stack)), randomSeed())
 		if err != nil {
@@ -349,10 +366,11 @@ func (s *TableStore) mutate(r *room, seat int, m Mutation) (RoomState, error) {
 	if err := s.pump(&fork); err != nil {
 		return RoomState{}, err
 	}
-	fork.Version++
-	if err := s.save(&fork); err != nil {
+	if m.Command == "act" || m.Command == "next" {
+		fork.refreshClock(s.now().UnixMilli())
+	}
+	if err := s.commit(r, &fork); err != nil {
 		return RoomState{}, err
 	}
-	*r = fork
 	return s.state(r, seat), nil
 }
