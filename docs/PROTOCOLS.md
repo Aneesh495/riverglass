@@ -50,3 +50,20 @@ A timeout and a submitted action cannot both consume the same turn version.
 Run `make smoke` to exercise an unattended timeout through the native HTTP
 listener. The controlled-clock tests also verify pause, restart and the
 deadline race without waiting for wall time.
+
+
+## Action value after a draw recycle
+
+The action comparison can continue from a prefix after the draw deck
+recycles. It resimulates public wagers, folds and draw counts. History
+sampling retains the observed recycle streets and conditions on the current
+seat's ordered hand and unordered set of known discards. Anonymous card
+labels are interchangeable under the selection model. Relabeling a matching
+history pins the observed cards while preserving card ownership and every
+seat's own-discard constraint for subsequent draws.
+
+Historical discard indices are uniform conditional on their public count.
+The model does not infer opponent hand strength from prior wagers or draws.
+The sampler stops with an explicit error after 64 unsuccessful history
+attempts per world, or at the overall request deadline. Both compared
+continuations start from the same accepted world and random seed.

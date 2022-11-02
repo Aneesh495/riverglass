@@ -151,7 +151,7 @@ func trainCorrections(ctx context.Context, conf TrainConfig, model Model) (Model
 						if deals.Float64() < .16 {
 							pick = alt
 						}
-						// Recycled cards are outside this observation model.
+						// Keep the frozen V2 training label distribution.
 						if !slices.ContainsFunc(view.Events, func(e Event) bool { return e.Kind == "reshuffle" }) {
 							belief, err := h.analysisBelief(view)
 							if err != nil {
