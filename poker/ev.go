@@ -103,7 +103,15 @@ func (h *Hand) ActionEV(ctx context.Context, viewer int, o EVOptions) (EVResult,
 			return EVResult{}, err
 		}
 		seed := random.Uint64()
-		world := h.redeterminize(belief, seed)
+		var world *Hand
+		if belief.recycled == nil {
+			world = h.redeterminize(belief, seed)
+		} else {
+			world, err = belief.recycled.sample(ctx, seed)
+			if err != nil {
+				return EVResult{}, err
+			}
+		}
 		for j, action := range o.Actions {
 			after, err := rolloutHand(world, viewer, action, o.Style, seed)
 			if err != nil {
@@ -157,9 +165,13 @@ type drawBelief struct {
 	known     cardMask
 	discards  []int
 	completed int
+	recycled  *recycleObservation
 }
 
 func (b drawBelief) description() string {
+	if b.recycled != nil {
+		return "sampled draw history conditioned on public draw counts, recycle timing, your current cards and discard set; prior discard indices are uniform and betting does not update ranges"
+	}
 	if b.completed != 0 {
 		return "uniform unseen deal conditioned on your discarded cards and public draw counts; betting and draw selections do not update opponent ranges"
 	}
@@ -167,9 +179,6 @@ func (b drawBelief) description() string {
 }
 
 func (h *Hand) analysisBelief(view View) (drawBelief, error) {
-	if slices.ContainsFunc(view.Events, func(event Event) bool { return event.Kind == "reshuffle" }) {
-		return drawBelief{}, fmt.Errorf("action EV after a reshuffle requires conditioning on recycled cards")
-	}
 	viewer := view.Viewer
 	visible := []Cards{view.Board, view.Seats[viewer].Hole, view.Seats[viewer].Discarded}
 	b := drawBelief{viewer: viewer, discards: make([]int, len(view.Seats))}
@@ -191,6 +200,9 @@ func (h *Hand) analysisBelief(view View) (drawBelief, error) {
 		return drawBelief{}, fmt.Errorf("invalid visible card state: %w", err)
 	}
 	b.known = known
+	if slices.ContainsFunc(view.Events, func(event Event) bool { return event.Kind == "reshuffle" }) {
+		b.recycled = observeRecycle(h.setup, view)
+	}
 	return b, nil
 }
 
