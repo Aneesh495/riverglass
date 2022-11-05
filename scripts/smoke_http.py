@@ -1,3 +1,4 @@
+import contextlib
 import http.client
 import json
 import pathlib
@@ -9,8 +10,8 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
-def request(port, route, payload=None, token=None, status=200):
-    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+def request(port, route, payload=None, token=None, status=200, timeout=3):
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
     try:
         headers = {}
         if token:
@@ -22,7 +23,7 @@ def request(port, route, payload=None, token=None, status=200):
         conn.request("GET" if body is None else "POST", route, body, headers)
         response = conn.getresponse()
         data = response.read()
-        if response.status != status:
+        if response.status not in ((status,) if isinstance(status, int) else status):
             raise RuntimeError(f"{route}: HTTP {response.status}, expected {status}: {data[:500]!r}")
         return json.loads(data) if response.headers.get_content_type() == "application/json" else data
     finally:
@@ -123,25 +124,18 @@ def exercise_clock(port):
     raise RuntimeError("timed table did not advance before the deadline")
 
 
-def main():
-    with tempfile.TemporaryDirectory(dir=ROOT / "build") as folder:
-        engine = ROOT / "build/riverglass"
-        model = pathlib.Path(folder) / "smoke-model.json"
-        rooms = pathlib.Path(folder) / "rooms"
-        subprocess.run([engine,"train","--hands","50","--seed","391","--out",model],
-                       cwd=ROOT, timeout=15, check=True)
-        cmd = [engine, "serve", "--addr", "127.0.0.1:0",
-               "--rooms", rooms, "--model", model]
-        process = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+@contextlib.contextmanager
+def server(engine, rooms, model=""):
+    cmd = [engine, "serve", "--addr", "127.0.0.1:0",
+           "--rooms", rooms, "--model", model]
+    with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
         try:
             readable, _, _ = select.select([process.stdout], [], [], 8)
             line = process.stdout.readline() if readable else ""
             prefix = "Riverglass listening at http://127.0.0.1:"
             if not line.startswith(prefix):
                 raise RuntimeError(f"test server did not listen on loopback: {line!r}")
-            port = int(line.removeprefix(prefix))
-            exercise(port)
-            exercise_clock(port)
+            yield int(line.removeprefix(prefix))
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -150,6 +144,18 @@ def main():
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait()
+
+
+def main():
+    with tempfile.TemporaryDirectory(dir=ROOT / "build") as folder:
+        engine = ROOT / "build/riverglass"
+        model = pathlib.Path(folder) / "smoke-model.json"
+        rooms = pathlib.Path(folder) / "rooms"
+        subprocess.run([engine, "train", "--hands", "50", "--seed", "391", "--out", model],
+                       cwd=ROOT, timeout=15, check=True)
+        with server(engine, rooms, model) as port:
+            exercise(port)
+            exercise_clock(port)
 
 
 if __name__ == "__main__":
