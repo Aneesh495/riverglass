@@ -144,6 +144,34 @@ def check_walkthrough(directory, registry, engine):
     return counts, len(selected)
 
 
+def check_workbench_load(bundle):
+    load = read(bundle / "workbench-load.json")
+    sizes = {"read": 240, "write": 24, "analysis": 4, "reconnect": 12}
+    limits = {"read": 500, "write": 500, "analysis": 7500, "reconnect": 500}
+    require(load["tables"] == 12 and len(load["requests"]) == sum(sizes.values()),
+            "incomplete workbench traffic")
+    for row in load["requests"]:
+        require(row["kind"] in sizes and type(row["table"]) is int and 0 <= row["table"] < 12
+                and type(row["durationNanos"]) is int and row["durationNanos"] > 0,
+                "invalid workbench timing trace")
+    for kind, count in sizes.items():
+        matching = [row for row in load["requests"] if row["kind"] == kind]
+        require(len(matching) == count, "incomplete workbench traffic group")
+        for table in range(12):
+            statuses = sorted(row["status"] for row in matching if row["table"] == table)
+            expected = {"read": [200] * 20, "write": [200, 422],
+                        "analysis": [200] if table < 4 else [], "reconnect": [200]}
+            require(statuses == expected[kind], "incorrect workbench request or conflict outcome")
+        durations = sorted(row["durationNanos"] for row in matching)
+        p50 = durations[(count + 1) // 2 - 1] * 1e-6
+        p95 = durations[(95 * count + 99) // 100 - 1] * 1e-6
+        saved = load["summary"][kind]
+        require(saved["requests"] == count and saved["limitMs"] == limits[kind]
+                and math.isclose(saved["p50Ms"], p50) and math.isclose(saved["p95Ms"], p95)
+                and p95 <= limits[kind], "workbench latency summary disagrees with trace or budget")
+    return {kind: load["summary"][kind]["p95Ms"] for kind in sizes}
+
+
 def verify(bundle, expected, engine):
     manifest = read(bundle / "MANIFEST.json")
     require(manifest == {"schema": SCHEMA, "files": inventory(bundle)}, "manifest mismatch")
@@ -168,13 +196,14 @@ def verify(bundle, expected, engine):
                for line in rules.splitlines() if "checked " in line and "transitions across 27 profiles" in line]
     require(len(samples) == 1 and int(samples[0]) >= 100_000, "incomplete transition stress sweep")
     commands = [decode(line) for line in (bundle / "COMMANDS.jsonl").read_text().splitlines()]
-    command_outputs = ["rules.log","tests.log","registry.json","equity.json","smallgames.json","demo-model.log",
+    command_outputs = ["rules.log","tests.log","workbench-load.log","registry.json","equity.json","smallgames.json","demo-model.log",
                        "demo-8-game.log","demo-horse.log","demo-dealers-choice.log"]
     for seed in SEEDS:
         command_outputs.extend((f"train-{seed}.log", f"arena-{seed}.jsonl"))
     command_outputs.append("arena-summary.log")
     require([row["output"] for row in commands] == command_outputs and all(row["exitCode"] == 0 for row in commands),
             "missing command or failed evidence generation")
+    latency = check_workbench_load(bundle)
     equity = read(bundle / "equity.json")
     require(equity["exact"] is True and equity["deals"] == 3
             and abs(equity["seats"][0]["share"]["mean"] - 20 / 22) < 1e-12, "wrong weighted sample oracle")
@@ -198,7 +227,7 @@ def verify(bundle, expected, engine):
     require(report["accepted"] is False and report["profile"] == plan["profile"],
             "unsupported full acceptance claim")
     return {"profile": plan["profile"], "hands": len(SEEDS) * 2 * cfg["pairs"] * len(profiles),
-            "profilePasses": sorted(passes), "rotations": rotations, "replays": replays}
+            "profilePasses": sorted(passes), "rotations": rotations, "replays": replays, "workbenchP95Ms": latency}
 
 
 def main():

@@ -49,6 +49,8 @@ class Campaign:
     def run_suite(self, settings):
         self.run("rules.log", ["make", "rules-check"])
         self.run("tests.log", ["make", "test"])
+        self.run("workbench-load.log", ["python3", "-B", "scripts/workbench_load.py",
+                                      "--out", str(self.folder / "workbench-load.json")])
         self.engine("registry.json", "variants")
         self.engine("equity.json", "equity", "--in", "examples/weighted-holdem.json")
         self.engine("smallgames.json", "solve-small", "--iterations", 25000)

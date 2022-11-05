@@ -31,3 +31,21 @@ Training seeds are 2303, 2311 and 2333, each with 6,000 hands per profile across
 The adaptation study uses the three frozen v2 checkpoints from the paired-correction study. It compares a 16-hand window of public counts against the same policy with no history input. Opponent behaviors are call-heavy, polarized and a switch from call-heavy to polarized at mirrored pair 110. Neither held-out style was part of v2 training. Each condition and seed uses 220 mirrored pairs per profile and the same deals for both models, beginning at deal seed 131,000 plus the checkpoint seed.
 
 Report paired gain from adaptation in wagering units per hand across the three training seeds. Report the first 16 pairs and the 16 immediately following the style switch separately to show cold-start and response behavior. Positive mean and a lower 95% bound above zero in all three conditions support general improvement for a profile. Preserve evidence of degradation and inconclusive outcomes.
+
+
+## Workbench concurrency and recovery workload
+
+The integration measurement starts an isolated loopback server with temporary
+snapshots and exercises 12 independent two-seat editor rooms. Two simultaneous
+writes target the same version of each room. One must commit and the other
+must return a version conflict. Next, 12 workers make 20 reads each while four
+360-sample action analyses start concurrently. The server then restarts and
+all 12 clients must recover the exact same versions and views.
+
+Latency is elapsed client time including serialization, loopback HTTP and
+persistence on the named host. The nearest-rank 95th-percentile budgets are
+500 ms for reads, writes and reconnects, and 7,500 ms for analyses. Four
+analysis requests exercise the configured concurrency bound. Their sample
+size describes this workload and is insufficient to infer a general
+production p95. The raw trace and independently recalculated summary are
+included in each new diagnostic and full bundle.
