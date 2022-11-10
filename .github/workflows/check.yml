@@ -28,6 +28,10 @@ jobs:
         run: |
           export PATH="$PWD/build/tools/node_modules/.bin:$PATH"
           make build test vet smoke docs
+      - name: Assemble and test the preview package
+        run: |
+          export PATH="$PWD/build/tools/node_modules/.bin:$PATH"
+          make package
       - name: Verify a bounded campaign
         run: |
           export PATH="$PWD/build/tools/node_modules/.bin:$PATH"

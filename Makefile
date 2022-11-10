@@ -11,7 +11,7 @@ PROFILE ?= diagnostic
 RUN_ID ?=
 EVIDENCE ?=
 
-.PHONY: bootstrap doctor build test data demo bench stress docs acceptance verify release web serve variants rules-check equity-check solve-small train arena replay poker-demo vet smoke
+.PHONY: bootstrap doctor build test data demo bench stress docs acceptance verify release web serve variants rules-check equity-check solve-small train arena replay poker-demo vet smoke package
 bootstrap: doctor build
 doctor:
 	go version
@@ -69,6 +69,10 @@ acceptance: build
 	python3 -B scripts/campaign.py --run-id "$(RUN_ID)" --profile "$(PROFILE)"
 verify: $(BIN)
 	python3 -B scripts/verify_evidence.py --expected "$$(git rev-parse HEAD)" --bundle "$(EVIDENCE)"
+package: web | build/tmp
+	python3 scripts/storage.py 268435456
+	go build -o $(BIN) ./cmd/riverglass
+	python3 -B scripts/package_workbench.py
 release:
 	@echo "Release requires a passing full evidence campaign."
 	@false
