@@ -80,14 +80,20 @@ def exercise(port):
     for profile in registry["profiles"]:
         for mode in ("editor", "play"):
             route, token, opened = open_table(port, profile["id"], mode=mode)
+            if mode == "editor":
+                options = {"samples": 32, "seed": "702", "style": "check-call"}
+                live = request(port, route + "/ev", options, token)
+                branch = request(port, "/api/replay/ev", {"replay": opened["editorRecord"],
+                                 "prefix": 0, "options": options})
+                assert live["actions"] and live == branch
             complete = finish(port, route, token, opened)
             assert complete["view"]["profile"]["id"] == profile["id"]
             assert sum(s["stack"] for s in complete["view"]["seats"]) == 160
             if mode == "play":
                 assert ("/" + profile["id"] + " ") in complete["botPolicy"]
                 assert any(e["kind"] == "action" and e["seat"] == 1 for e in complete["view"]["events"])
-        exported = request(port, route + "/history/0", token=token)
-        assert exported["view"]["settlement"] == complete["view"]["settlement"]
+            exported = request(port, route + "/history/0", token=token)
+            assert exported["view"]["settlement"] == complete["view"]["settlement"]
     total = 0
     for rotation in registry["rotations"]:
         route, token, state = open_table(port, rotation["id"], stack=1000)
@@ -103,7 +109,7 @@ def exercise(port):
             total += 1
             if number + 1 < len(preset):
                 state = request(port, route, {"version": state["version"], "command": "next", "action": {}}, token)
-    print(f"HTTP checked all 27 profiles in both modes and {total} hands through the three live rotations.")
+    print(f"HTTP checked all 27 profiles in both modes, action EV at each editor start, and {total} hands through the three live rotations.")
 
 
 def exercise_clock(port):
@@ -125,9 +131,9 @@ def exercise_clock(port):
 
 
 @contextlib.contextmanager
-def server(engine, rooms, model=""):
+def server(engine, rooms, model="", web="web/dist"):
     cmd = [engine, "serve", "--addr", "127.0.0.1:0",
-           "--rooms", rooms, "--model", model]
+           "--rooms", rooms, "--model", model, "--web", web]
     with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
         try:
             readable, _, _ = select.select([process.stdout], [], [], 8)
