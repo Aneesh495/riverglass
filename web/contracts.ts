@@ -23,10 +23,12 @@ export interface EventRow {
   kind: string; seat: number; street: number; move?: Move; amount?: number;
   count?: number; cards?: Card[];
 }
+export interface Stakes { small: number; big: number; ante: number; bring: number }
+export interface EditorPosition { stacks?: number[]; button?: number; stakes?: Stakes; actions?: Action[] }
 export interface View {
   profile: Profile; phase: "betting" | "drawing" | "complete"; street: number; actor: number;
   viewer: number; button: number; pot: number; board: Card[]; seats: Seat[]; legal: Legal;
-  events: EventRow[]; stakes: { small: number; big: number; ante: number; bring: number };
+  events: EventRow[]; stakes: Stakes;
   settlement?: { pots: Pot[]; refund: number[]; paid: number[] };
 }
 export interface Replay {

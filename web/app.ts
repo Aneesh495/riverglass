@@ -1,4 +1,4 @@
-import type { Action, ActionEV, Equity, EventRow, Move, Registry, Replay, Room, View } from "./contracts.js";
+import type { Action, ActionEV, EditorPosition, Equity, EventRow, Move, Registry, Replay, Room, View } from "./contracts.js";
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
   const result = document.getElementById(id);
@@ -87,6 +87,10 @@ function setupFields(): void {
   element("play-clock").hidden = editing;
   element("editor-seed").hidden = !editing;
   element("editor-deck").hidden = !editing;
+  element("editor-position").hidden = !editing;
+  const button = table.elements.namedItem("positionButton") as HTMLInputElement;
+  button.disabled = !editing;
+  button.max = seats.value;
 }
 
 function deactivate(): void {
@@ -381,6 +385,38 @@ function cards(value: string): string[] {
 
 function pct(value: number): string { return (value * 100).toFixed(1) + "%"; }
 
+function numbers(value: string, field: string): number[] {
+  return cards(value).map(token => {
+    const result = Number(token);
+    if (!/^\d+$/.test(token) || !Number.isSafeInteger(result)) throw new Error(field + " requires whole numbers");
+    return result;
+  });
+}
+
+function editorPosition(data: FormData): EditorPosition | undefined {
+  const stacks = numbers(String(data.get("positionStacks") ?? ""), "Starting stacks");
+  const button = String(data.get("positionButton") ?? "");
+  const stakes = numbers(String(data.get("positionStakes") ?? ""), "Custom stakes");
+  if (stakes.length && stakes.length !== 4) throw new Error("Enter four numbers for custom stakes");
+  const actions = String(data.get("positionActions") ?? "").split(/\r?\n/).map(x => x.trim()).filter(Boolean)
+    .map((row, i): Action => {
+      const [move, ...args] = cards(row.toLowerCase());
+      if (!args.length && (move === "call" || move === "fold" || move === "check")) return { move };
+      if (move === "raise" && args.length === 1) return { move, to: numbers(args[0], "Raise amount")[0] };
+      if (move === "discard") {
+        return { move, indices: numbers(args.join(" "), "Discard positions").map(n => n - 1) };
+      }
+      throw new Error("Read decision " + (i + 1) + " as fold, check, call, raise, or discard");
+    });
+  if (!stacks.length && !button && !stakes.length && !actions.length) return undefined;
+  return {
+    stacks: stacks.length ? stacks : undefined,
+    button: button ? Number(button) - 1 : undefined,
+    stakes: stakes.length ? { small: stakes[0], big: stakes[1], ante: stakes[2], bring: stakes[3] } : undefined,
+    actions: actions.length ? actions : undefined,
+  };
+}
+
 table.addEventListener("change", setupFields);
 table.addEventListener("submit", async event => {
   event.preventDefault();
@@ -389,10 +425,11 @@ table.addEventListener("submit", async event => {
   const data = new FormData(table);
   const mode = String(data.get("mode"));
   try {
+    const position = mode === "editor" ? editorPosition(data) : undefined;
     const created = await request<Room>("/api/rooms", { game: String(data.get("game")), mode,
       seats: Number(data.get("seats")), humans: mode === "editor" ? 1 : Number(data.get("humans")),
       stack: Number(data.get("stack")), turnSeconds: mode === "play" ? Number(data.get("turnSeconds")) : 0, seed: mode === "editor" ? String(data.get("seed") || "0") : "0",
-      deckPrefix: mode === "editor" && data.get("deckPrefix") ? cards(String(data.get("deckPrefix"))) : undefined });
+      position, deckPrefix: mode === "editor" && data.get("deckPrefix") ? cards(String(data.get("deckPrefix"))) : undefined });
     const host = created.invites?.find(invite => invite.seat === 0);
     if (!host) throw new Error("Table opened without a host credential");
     saveCredential({ id: created.id, token: host.token });

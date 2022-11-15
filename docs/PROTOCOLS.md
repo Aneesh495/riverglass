@@ -67,3 +67,22 @@ The model does not infer opponent hand strength from prior wagers or draws.
 The sampler stops with an explicit error after 64 unsuccessful history
 attempts per world, or at the overall request deadline. Both compared
 continuations start from the same accepted world and random seed.
+
+## Open an exact editor position
+
+Choose Manual editor, then expand Open a specific position. Supply any
+starting stacks, the first button seat and optional custom stakes. Stake
+values are the small blind, big blind, ante and bring-in in that order.
+The room uses the profile defaults for later hands and carries settled stacks
+forward. The deal seed and known deck cards apply to the opening hand.
+
+Enter one previous decision per line in turn order. For example, `call`
+followed by `check` opens the first draw in heads-up 2–7 Triple Draw. Add
+`discard 1 3` to reach the other seat's decision with that draw request
+pending. Discard positions use one-based indices in the card display.
+A single `discard` stands pat where legal. `raise 12` means raise to 12 chips
+on that street.
+
+The engine uses the same action legality checks as live play. Validation
+reports the first rejected decision and seat. Valid prefixes can be played
+forward, compared in Equity or reopened in Replay.
