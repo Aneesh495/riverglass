@@ -163,3 +163,6 @@ meter { display: block; width: 100%; margin-top: .4rem; }
   .board .card { width: 39px; height: 53px; }
   .intro { margin-top: 1.35rem; }
 }
+
+#editor-position summary { cursor: pointer; margin-bottom: .5rem; }
+#editor-position[open] > label, #editor-position[open] > .fields { margin-bottom: .6rem; }

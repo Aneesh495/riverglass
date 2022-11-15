@@ -20,14 +20,15 @@ const maxRooms = 64
 const maxHistory = 128
 
 type Create struct {
-	Game        string      `json:"game"`
-	Seats       int         `json:"seats"`
-	Humans      int         `json:"humans"`
-	Stack       poker.Chips `json:"stack"`
-	Mode        string      `json:"mode"`
-	Seed        uint64      `json:"seed,string"`
-	TurnSeconds int         `json:"turnSeconds,omitempty"`
-	DeckPrefix  poker.Cards `json:"deckPrefix,omitempty"`
+	Game        string          `json:"game"`
+	Seats       int             `json:"seats"`
+	Humans      int             `json:"humans"`
+	Stack       poker.Chips     `json:"stack"`
+	Mode        string          `json:"mode"`
+	Seed        uint64          `json:"seed,string"`
+	TurnSeconds int             `json:"turnSeconds,omitempty"`
+	DeckPrefix  poker.Cards     `json:"deckPrefix,omitempty"`
+	Position    *EditorPosition `json:"position,omitempty"`
 }
 
 type Invite struct {
@@ -172,8 +173,8 @@ func (s *TableStore) create(c Create) (RoomState, error) {
 		c.Stack < 2 || c.Stack > 100000 || !validTurnClock(c) || c.Mode != "play" && c.Mode != "editor" {
 		return RoomState{}, fmt.Errorf("invalid room configuration")
 	}
-	if c.Mode == "editor" && c.Humans != 1 || c.Mode == "play" && (c.Seed != 0 || len(c.DeckPrefix) > 0) {
-		return RoomState{}, fmt.Errorf("only the editor supports a supplied deal seed or deck prefix")
+	if c.Mode == "editor" && c.Humans != 1 || c.Mode == "play" && (c.Seed != 0 || len(c.DeckPrefix) > 0 || c.Position != nil) {
+		return RoomState{}, fmt.Errorf("only the editor supports a supplied deal seed, deck prefix or position")
 	}
 	p, r, err := resolved(c, 0)
 	if err != nil {
@@ -190,8 +191,8 @@ func (s *TableStore) create(c Create) (RoomState, error) {
 	}
 	setup := poker.MatchSetup(p, stack, 0)
 	setup.DeckPrefix = c.DeckPrefix
-	c.DeckPrefix = nil
-	h, err := poker.NewHand(setup, seed)
+	h, err := openPosition(setup, seed, c.Position)
+	c.DeckPrefix, c.Position = nil, nil
 	if err != nil {
 		return RoomState{}, err
 	}
