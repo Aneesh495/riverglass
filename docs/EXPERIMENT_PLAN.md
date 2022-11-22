@@ -49,3 +49,16 @@ analysis requests exercise the configured concurrency bound. Their sample
 size describes this workload and is insufficient to infer a general
 production p95. The raw trace and independently recalculated summary are
 included in each new diagnostic and full bundle.
+
+
+## Frozen inference probes
+
+The fixed deal and table conditions in [policy-probes.json](../examples/policy-probes.json)
+exercise betting, Stud streets and draw decisions from reachable hands. Before
+each passive advance, the probe runs the actual frozen checkpoint and a copy
+whose fitted weights have been zeroed. Both use the same observation and coin.
+The trained action must be legal, and every profile must have at least one
+decision that changes under removal of the fitted weights. Each arena seed
+saves its probe results. The verifier loads those same checkpoint bytes and
+replays all of the probe cases without retraining. This is an inference and
+routing check. Return and uncertainty are measured separately in the arena.

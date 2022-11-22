@@ -97,6 +97,25 @@ def check_model(path, profiles, seed, hands):
                 "invalid model features, parameters, or update count")
 
 
+def check_policy_probes(bundle, profiles, engine, seed):
+    filename = f"probe-{seed}.json"
+    cases = "examples/policy-probes.json"
+    saved = read(bundle / filename)
+    require(saved.get("trainingSeed") == str(seed) and saved.get("modelRevision") == "riverglass-policy-v1"
+            and saved.get("cases") == read(ROOT / cases), "probe used the wrong checkpoint or frozen cases")
+    rows = saved["profiles"]
+    require(len(rows) == len(profiles) and {row["profile"] for row in rows} == set(profiles),
+            "missing profile in frozen model probe")
+    for row in rows:
+        p = profiles[row["profile"]]
+        require(row["bettingDecisions"] > 0 and row["decisions"] == row["bettingDecisions"] + row["drawingDecisions"]
+                and 0 < row["learnedChanges"] <= row["decisions"]
+                and (row["drawingDecisions"] > 0) == (p["family"] == "draw" or "pineapple" in p["id"]),
+                "frozen profile probe did not demonstrate legal phase-specific learned changes")
+    replayed = decode(run([str(engine), "probe-model", "--in", cases, "--model", str(bundle / f"model-{seed}.json")]))
+    require(saved == replayed, "frozen profile probe differs from checkpoint inference replay")
+
+
 def check_walkthrough(directory, registry, engine):
     selected = {}
     counts = {}
@@ -189,6 +208,7 @@ def verify(bundle, expected, engine):
     check_model(bundle / "demo-model.json", profiles, 1301, 800)
     for seed in SEEDS:
         check_model(bundle / f"model-{seed}.json", profiles, seed, cfg["trainingHands"])
+        check_policy_probes(bundle, profiles, engine, seed)
     rules = (bundle / "rules.log").read_text()
     for line in ("high compared 2598960 hands", "short-high compared 376992 hands"):
         require(line in rules, f"missing exhaustive rank workload: {line}")
@@ -199,7 +219,7 @@ def verify(bundle, expected, engine):
     command_outputs = ["rules.log","tests.log","workbench-load.log","registry.json","equity.json","smallgames.json","demo-model.log",
                        "demo-8-game.log","demo-horse.log","demo-dealers-choice.log"]
     for seed in SEEDS:
-        command_outputs.extend((f"train-{seed}.log", f"arena-{seed}.jsonl"))
+        command_outputs.extend((f"train-{seed}.log", f"probe-{seed}.json", f"arena-{seed}.jsonl"))
     command_outputs.append("arena-summary.log")
     require([row["output"] for row in commands] == command_outputs and all(row["exitCode"] == 0 for row in commands),
             "missing command or failed evidence generation")
@@ -224,8 +244,15 @@ def verify(bundle, expected, engine):
     passes = read_arena(bundle, profiles, cfg["pairs"])
     rotations, replays = check_walkthrough(bundle, stored_registry, engine)
     report = read(bundle / "ACCEPTANCE.json")
-    require(report["accepted"] is False and report["profile"] == plan["profile"],
-            "unsupported full acceptance claim")
+    coverage = read(bundle / "REQUIREMENTS.json")
+    expected = {f"G{i:02}": "unverified" for i in range(1, 21)}
+    expected.update(G13="passed", G19="passed")
+    if plan["profile"] == "full" and len(passes) < len(profiles):
+        expected["G14"] = "failed"
+    require(coverage == expected and report["pending"] == [k for k, v in coverage.items() if v != "passed"]
+            and report["profileStrengthPasses"] == sorted(passes) and report["completed"] is True
+            and report["accepted"] is False and report["profile"] == plan["profile"],
+            "evidence coverage or acceptance verdict disagrees with the verified workload")
     return {"profile": plan["profile"], "hands": len(SEEDS) * 2 * cfg["pairs"] * len(profiles),
             "profilePasses": sorted(passes), "rotations": rotations, "replays": replays, "workbenchP95Ms": latency}
 

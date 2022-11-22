@@ -26,7 +26,7 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: riverglass variants|train|arena|equity|replay|demo|serve")
+		return errors.New("usage: riverglass variants|train|probe-model|arena|equity|replay|solve-small|demo|serve")
 	}
 	switch args[0] {
 	case "variants":
@@ -36,6 +36,26 @@ func run(ctx context.Context, args []string) error {
 		}{poker.Profiles(), poker.Rotations()})
 	case "train":
 		return trainCommand(ctx, args[1:])
+	case "probe-model":
+		fs := flag.NewFlagSet("probe-model", flag.ContinueOnError)
+		modelPath := fs.String("model", "build/model.json", "checkpoint file")
+		casesPath := fs.String("in", "examples/policy-probes.json", "frozen probe cases")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		var model poker.Model
+		if err := artifact.ReadJSON(*modelPath, &model); err != nil {
+			return err
+		}
+		var cases []poker.ProbeCase
+		if err := artifact.ReadJSON(*casesPath, &cases); err != nil {
+			return err
+		}
+		result, err := poker.ProbePolicy(ctx, model, cases)
+		if err != nil {
+			return err
+		}
+		return printJSON(result)
 	case "arena":
 		fs := flag.NewFlagSet("arena", flag.ContinueOnError)
 		pairs := fs.Int("pairs", 100, "mirrored pairs per profile")
