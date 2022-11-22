@@ -2,7 +2,7 @@ import hashlib
 import json
 import pathlib
 
-SCHEMA = "riverglass-evidence-1"
+SCHEMA = "riverglass-evidence-2"
 PROFILE_SETTINGS = {
     "diagnostic": {"trainingHands": 50, "pairs": 10},
     "full": {"trainingHands": 10000, "pairs": 1000},

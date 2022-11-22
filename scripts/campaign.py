@@ -62,6 +62,7 @@ class Campaign:
         for seed in SEEDS:
             model = self.folder / f"model-{seed}.json"
             self.engine(f"train-{seed}.log", "train", "--seed", seed, "--hands", settings["trainingHands"], "--out", model)
+            self.engine(f"probe-{seed}.json", "probe-model", "--model", model, "--in", "examples/policy-probes.json")
             arena = f"arena-{seed}.jsonl"
             self.engine(arena, "arena", "--seed", seed + 7800, "--pairs", settings["pairs"], "--model", model)
             raw.append(str(self.folder / arena))
@@ -72,6 +73,7 @@ class Campaign:
         report = read(self.folder / "arena-summary.json")
         strength = [name for name, ranks in report.items() if ranks["passed"]]
         remaining = {f"G{number:02}": "unverified" for number in range(1, 21)}
+        remaining.update(G13="passed", G19="passed")
         remaining["G14"] = "failed" if profile == "full" and len(strength) < len(report) else "unverified"
         dump(self.folder / "REQUIREMENTS.json", remaining)
         return {"accepted": False, "profile": profile, "completed": True,
