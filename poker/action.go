@@ -70,8 +70,9 @@ func (h *Hand) applyValidated(i int, action Action, legal Legal) error {
 		if h.profile.Limit == FixedLimit {
 			unit := max(h.streetBet(), h.lastRaise)
 			threshold := (unit + 1) / 2
-			if h.profile.Revision == CurrentRules {
+			if h.profile.Revision != LegacyRules {
 				raiseUnit = unit
+				delta = action.To - h.limitRaiseBase(unit)
 				if legal.AltTo != 0 && delta >= 2*h.streetBet() {
 					raiseUnit = 2 * h.streetBet()
 				}
@@ -88,6 +89,9 @@ func (h *Hand) applyValidated(i int, action Action, legal Legal) error {
 		if full {
 			h.lastRaise = max(h.lastRaise, raiseUnit)
 			h.raises++
+			if h.profile.Limit == FixedLimit {
+				h.lastLimitWager = action.To
+			}
 		}
 		h.bet, s.actedAt = action.To, action.To
 	}

@@ -30,7 +30,8 @@ const (
 	barge        = "https://www.barge.org/rulebook/"
 	shortRule    = catalog + "six-plus/"
 	LegacyRules  = "riverglass-house-v1"
-	CurrentRules = "riverglass-house-v2"
+	LimitRulesV2 = "riverglass-house-v2"
+	CurrentRules = "riverglass-house-v3"
 )
 
 type Profile struct {
