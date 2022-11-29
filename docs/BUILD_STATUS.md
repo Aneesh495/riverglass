@@ -6,7 +6,9 @@
 - The workbench in Chrome dealt No-limit Hold’em against a learned head, calculated the three-outcome weighted equity example, simulated 360 paired action continuations, showed a fold settlement and refund, replayed the saved hand, and reconnected after reload.
 - Chrome opened a replay at its first decision, compared a custom raise with
   folding, and rendered the expected payout at a 390-pixel viewport. A timed
-  table kept its paused budget on reload and settled on expiry.
+  table kept its paused budget on reload and settled on expiry. The custom
+  editor settled a 15-chip main pot and a 30-chip side pot by keyboard, and
+  opened a Triple Draw decision with two opponent discards pending.
 - HTTP contract tests exercised all 27 profiles in Play and Manual editor,
   replay settlements in both modes, editor action analysis for every profile,
   and 108 completed mixed-table hands.
@@ -20,8 +22,8 @@
 | --- | --- | --- |
 | G01 | Passed | The [profile registry](../poker/profile.go) and [house rules](RULES.md) identify profile sources, revisions, limits, seat caps and exclusions. |
 | G02 | Passed | [Independent high and lowball checks](../poker/rank_reference_test.go) covered 2,598,960 five-card deals per lowball ranker, both high decks and small exhaustive Badugi inputs. |
-| G03 | Unverified | [Dealing](../poker/hand.go), [draws](../poker/action.go), [transition checks](../poker/hand_test.go). Extend rare shortage checks. |
-| G04 | Unverified | [Wager tests](../poker/wager_rules_test.go) cover the preflop cap, short Stud bring-in and both fourth-street wager sizes. Expand three-way short raises and independent ledger coverage. |
+| G03 | Passed | The [profile transition sweep](../poker/hand_test.go) checks stock and legality. Targeted fixtures cover the Stud common river, a constrained draw recycle and disjoint eligible replacements. |
+| G04 | Passed | [Fixed-limit fixtures](../poker/wager_rules_test.go) cover caps, half-wager completion and reopening, Stud bring-ins and fourth-street options. [Pot-limit size and no-limit reopening fixtures](../poker/hand_test.go) check multiway action. |
 | G05 | Passed | [Independent selection tests](../poker/rank_reference_test.go) covered 9 Omaha and Courchevel profiles, 1,000 deals each at three board widths. |
 | G06 | Unverified | [Rank encodings](../poker/rank.go), [pot awards](../poker/ledger.go). More cross-variant showdown checks remain. |
 | G07 | Passed | An [independent chip-by-chip ledger](../poker/ledger_reference_test.go) matched settlement in 61,300 configurations, including eligibility, splits, scoops, ties, refunds and odd chips. |

@@ -65,3 +65,61 @@ func TestStudFourthStreetPairRaisesToBigUnit(t *testing.T) {
 		t.Fatalf("big raise should set the rest of fourth street: %+v", h.legal())
 	}
 }
+
+func TestFixedLimitCompletesBelowHalfAndPreservesOldReplay(t *testing.T) {
+	conf := setup("holdem-fl", 5, 100, 100)
+	conf.Stakes = Stakes{Small: 2, Big: 4, Bring: 1}
+	h := needHand(t, conf, 39)
+	apply(t, h, Action{Move: Raise, To: 5})
+	if h.actor != 1 || h.legal().Call != 3 || h.legal().MinTo != 8 || h.legal().MaxTo != 8 {
+		t.Fatalf("short increase must complete to 8: %+v", h.legal())
+	}
+	apply(t, h, Action{Move: Raise, To: 8})
+	if h.legal().MinTo != 12 || h.raises != 2 {
+		t.Fatalf("completion must count once and reopen the regular limit: %+v", h.legal())
+	}
+	conf.RulesRevision = LimitRulesV2
+	replay := Replay{Revision: "riverglass-replay-v1", Setup: conf, Seed: 39, Decisions: []Decision{
+		{0, Action{Move: Raise, To: 5}},
+		{1, Action{Move: Raise, To: 9}},
+	}}
+	if _, err := Reconstruct(replay, 2); err != nil {
+		t.Fatal("v2 replay no longer accepts its original wager", err)
+	}
+}
+
+func TestFixedLimitHalfWagerReopensIndividuallyAndInAggregate(t *testing.T) {
+	conf := setup("holdem-fl", 6, 100, 100)
+	conf.Stakes = Stakes{Small: 2, Big: 4, Bring: 1}
+	h := needHand(t, conf, 43)
+	apply(t, h, Action{Move: Raise, To: 6})
+	if h.legal().MinTo != 10 || h.raises != 2 {
+		t.Fatalf("exactly half is a full bet for reopening: %+v", h.legal())
+	}
+	conf = setup("holdem-fl", 10, 12, 100, 100)
+	conf.Stakes = Stakes{Small: 4, Big: 8, Bring: 1}
+	h = needHand(t, conf, 49)
+	apply(t, h, Action{Move: Call})
+	apply(t, h, Action{Move: Raise, To: 10})
+	apply(t, h, Action{Move: Raise, To: 12})
+	apply(t, h, Action{Move: Call})
+	if h.actor != 3 || h.legal().Call != 4 || h.legal().MinTo != 20 || h.raises != 2 {
+		t.Fatalf("two small all-ins must count once and reopen the bet: %+v", h.legal())
+	}
+}
+
+func TestFixedLimitShortWagerDoesNotReopenForFormerCaller(t *testing.T) {
+	conf := setup("holdem-fl", 100, 9, 100, 100)
+	conf.Stakes = Stakes{Small: 2, Big: 4, Bring: 1}
+	h := needHand(t, conf, 57)
+	apply(t, h, Action{Move: Raise, To: 8})
+	apply(t, h, Action{Move: Call})
+	apply(t, h, Action{Move: Raise, To: 9})
+	if h.actor != 2 || h.legal().MinTo != 12 {
+		t.Fatalf("seat that has not acted must be allowed to complete: %+v", h.legal())
+	}
+	apply(t, h, Action{Move: Call})
+	if h.actor != 3 || h.legal().Call != 1 || slices.Contains(h.legal().Moves, Raise) {
+		t.Fatalf("a single short increase cannot reopen the wager: %+v", h.legal())
+	}
+}

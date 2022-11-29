@@ -95,6 +95,7 @@ type Hand struct {
 	phase              Phase
 	actor              int
 	bet, lastRaise     Chips
+	lastLimitWager     Chips
 	raises             int
 	incompleteBring    bool
 	cycleStart         int
@@ -112,8 +113,11 @@ func NewHand(setup Setup, seed uint64) (*Hand, error) {
 	}
 	switch setup.RulesRevision {
 	case "", p.Revision:
-	case LegacyRules:
-		p.Revision = LegacyRules
+	case LegacyRules, LimitRulesV2:
+		if setup.RulesRevision == LimitRulesV2 && p.Limit != FixedLimit {
+			return nil, fmt.Errorf("unsupported rules revision %q for %s", setup.RulesRevision, p.ID)
+		}
+		p.Revision = setup.RulesRevision
 	default:
 		return nil, fmt.Errorf("unsupported rules revision %q for %s", setup.RulesRevision, p.ID)
 	}
@@ -185,8 +189,9 @@ func NewHand(setup Setup, seed uint64) (*Hand, error) {
 		h.pay(small, b.Small, true, "small-blind")
 		h.pay(big, b.Big, true, "big-blind")
 		h.bet = b.Big
-		if p.Revision == CurrentRules && p.Limit == FixedLimit {
+		if p.Revision != LegacyRules && p.Limit == FixedLimit {
 			h.raises = 1
+			h.lastLimitWager = h.bet
 		}
 		h.cycleStart = h.wrap(big + 1)
 	case ButtonBlind:
@@ -195,7 +200,7 @@ func NewHand(setup Setup, seed uint64) (*Hand, error) {
 		h.cycleStart = h.wrap(setup.Button + 1)
 	case BringIn:
 		bring := h.studOpener(true)
-		if p.Revision == CurrentRules {
+		if p.Revision != LegacyRules {
 			for off := 0; off < n && h.seats[bring].stack == 0; off++ {
 				bring = h.wrap(bring + 1)
 			}
@@ -339,6 +344,15 @@ func (h *Hand) fourthPairOption() bool {
 	return false
 }
 
+// A short fixed-limit all-in below half a wager leaves a completion
+// target measured from the last full wager on the street.
+func (h *Hand) limitRaiseBase(unit Chips) Chips {
+	if h.profile.Revision == CurrentRules && h.bet-h.lastLimitWager < (unit+1)/2 {
+		return h.lastLimitWager
+	}
+	return h.bet
+}
+
 func (h *Hand) legal() Legal {
 	if h.actor < 0 || h.phase == Complete {
 		return Legal{Moves: []Move{}}
@@ -373,14 +387,15 @@ func (h *Hand) legal() Legal {
 	goal := h.bet + h.lastRaise
 	if fixed {
 		unit := max(h.streetBet(), h.lastRaise)
-		goal = h.bet + unit
+		base := h.limitRaiseBase(unit)
+		goal = base + unit
 		if h.incompleteBring {
 			goal = h.streetBet()
 		}
 		l.MinTo = min(ceiling, goal)
 		l.MaxTo = l.MinTo
 		if h.fourthPairOption() && ceiling > l.MinTo {
-			l.AltTo = min(ceiling, h.bet+2*h.streetBet())
+			l.AltTo = min(ceiling, base+2*h.streetBet())
 			l.MaxTo = l.AltTo
 		}
 	} else {
@@ -411,7 +426,7 @@ func (h *Hand) beginDiscard(next int) {
 
 func (h *Hand) nextBet(street, first int) error {
 	h.phase, h.street, h.actor = Betting, street, first
-	h.bet, h.raises, h.incompleteBring = 0, 0, false
+	h.bet, h.lastLimitWager, h.raises, h.incompleteBring = 0, 0, 0, false
 	h.lastRaise = h.setup.Stakes.Big
 	if h.profile.Limit == FixedLimit {
 		h.lastRaise = h.streetBet()
