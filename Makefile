@@ -11,7 +11,7 @@ PROFILE ?= diagnostic
 RUN_ID ?=
 EVIDENCE ?=
 
-.PHONY: bootstrap doctor build test data demo bench stress docs acceptance verify release web serve variants rules-check equity-check solve-small train arena replay poker-demo vet smoke package
+.PHONY: bootstrap doctor build test data demo bench stress docs acceptance verify release web serve variants rules-check equity-check equity-coverage solve-small train arena replay poker-demo vet smoke package
 bootstrap: doctor build
 doctor:
 	go version
@@ -46,6 +46,8 @@ rules-check: | build/tmp
 equity-check: $(BIN)
 	go test -count=1 -v ./poker -run 'TestJoint|TestRepresentative|TestIncrement|TestExactFinalDraw|TestOffTree|TestICMAction|TestRecycledAction'
 	$(BIN) equity --in examples/weighted-holdem.json
+equity-coverage: | build/tmp
+	RIVERGLASS_TRACE_EQUITY=1 go test -count=1 -v ./poker -run '^TestSampledShareCoverageAcrossFamilies$$'
 solve-small: $(BIN)
 	$(BIN) solve-small --iterations 25000
 $(MODEL): $(BIN)
