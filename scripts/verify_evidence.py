@@ -163,6 +163,37 @@ def check_walkthrough(directory, registry, engine):
     return counts, len(selected)
 
 
+def check_equity_coverage(bundle):
+    names = ("holdem-nl", "short-nl", "omaha4-hilo-pl", "courchevel-pl",
+             "razz-fl", "27-single-nl", "badacey-fl", "crazy-pineapple-nl")
+    exact_counts = (3, 406, 40, 126, 70, 3, 6, 903)
+    groups = {name: {} for name in names}
+    radius = math.sqrt(math.log(40) / 512)
+    for line in (bundle / "equity-coverage.log").read_text().splitlines():
+        if "sampled-equity " not in line:
+            continue
+        name, seed, draws, count, exact, mean, low, high = line.split("sampled-equity ", 1)[1].split()
+        require(name in groups and seed not in groups[name] and int(draws) == 256
+                and int(count) == exact_counts[names.index(name)], "invalid grouped equity allocation")
+        truth, estimate, lower, upper = map(float, (exact, mean, low, high))
+        require(0 < truth < 1 and 0 <= estimate <= 1
+                and math.isclose(lower, max(0, estimate - radius), abs_tol=1e-12)
+                and math.isclose(upper, min(1, estimate + radius), abs_tol=1e-12),
+                "invalid sampled equity interval")
+        groups[name][seed] = (truth, estimate, lower <= truth <= upper)
+    result = {}
+    for i, (name, trials) in enumerate(groups.items()):
+        seeds = {str(510071 + 97 * i + 2029 * j) for j in range(48)}
+        require(set(trials) == seeds, "missing frozen equity seed")
+        truth = {x[0] for x in trials.values()}
+        covered = sum(x[2] for x in trials.values())
+        require(len(truth) == 1 and covered >= 42 and
+                abs(next(iter(truth)) - statistics.fmean(x[1] for x in trials.values())) <= radius / math.sqrt(48),
+                "sampled equity coverage or grouped mean missed the declared bound")
+        result[name] = covered
+    return result
+
+
 def check_workbench_load(bundle):
     load = read(bundle / "workbench-load.json")
     sizes = {"read": 240, "write": 24, "analysis": 4, "reconnect": 12}
@@ -216,7 +247,7 @@ def verify(bundle, expected, engine):
                for line in rules.splitlines() if "checked " in line and "transitions across 27 profiles" in line]
     require(len(samples) == 1 and int(samples[0]) >= 100_000, "incomplete transition stress sweep")
     commands = [decode(line) for line in (bundle / "COMMANDS.jsonl").read_text().splitlines()]
-    command_outputs = ["rules.log","tests.log","workbench-load.log","registry.json","equity.json","smallgames.json","demo-model.log",
+    command_outputs = ["rules.log","tests.log","workbench-load.log","registry.json","equity-coverage.log","equity.json","smallgames.json","demo-model.log",
                        "demo-8-game.log","demo-horse.log","demo-dealers-choice.log"]
     for seed in SEEDS:
         command_outputs.extend((f"train-{seed}.log", f"probe-{seed}.json", f"arena-{seed}.jsonl"))
@@ -224,6 +255,7 @@ def verify(bundle, expected, engine):
     require([row["output"] for row in commands] == command_outputs and all(row["exitCode"] == 0 for row in commands),
             "missing command or failed evidence generation")
     latency = check_workbench_load(bundle)
+    coverage_groups = check_equity_coverage(bundle)
     equity = read(bundle / "equity.json")
     require(equity["exact"] is True and equity["deals"] == 3
             and abs(equity["seats"][0]["share"]["mean"] - 20 / 22) < 1e-12, "wrong weighted sample oracle")
@@ -246,7 +278,7 @@ def verify(bundle, expected, engine):
     report = read(bundle / "ACCEPTANCE.json")
     coverage = read(bundle / "REQUIREMENTS.json")
     expected = {f"G{i:02}": "unverified" for i in range(1, 21)}
-    expected.update(G13="passed", G19="passed")
+    expected.update(G08="passed", G13="passed", G19="passed")
     if plan["profile"] == "full" and len(passes) < len(profiles):
         expected["G14"] = "failed"
     require(coverage == expected and report["pending"] == [k for k, v in coverage.items() if v != "passed"]
@@ -254,7 +286,7 @@ def verify(bundle, expected, engine):
             and report["accepted"] is False and report["profile"] == plan["profile"],
             "evidence coverage or acceptance verdict disagrees with the verified workload")
     return {"profile": plan["profile"], "hands": len(SEEDS) * 2 * cfg["pairs"] * len(profiles),
-            "profilePasses": sorted(passes), "rotations": rotations, "replays": replays, "workbenchP95Ms": latency}
+            "profilePasses": sorted(passes), "rotations": rotations, "replays": replays, "workbenchP95Ms": latency, "equityCoverageGroups": coverage_groups}
 
 
 def main():

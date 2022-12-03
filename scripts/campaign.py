@@ -52,6 +52,7 @@ class Campaign:
         self.run("workbench-load.log", ["python3", "-B", "scripts/workbench_load.py",
                                       "--out", str(self.folder / "workbench-load.json")])
         self.engine("registry.json", "variants")
+        self.run("equity-coverage.log", ["make", "equity-coverage"])
         self.engine("equity.json", "equity", "--in", "examples/weighted-holdem.json")
         self.engine("smallgames.json", "solve-small", "--iterations", 25000)
         self.engine("demo-model.log", "train", "--seed", 1301, "--hands", 800, "--out", self.folder / "demo-model.json")
@@ -73,7 +74,7 @@ class Campaign:
         report = read(self.folder / "arena-summary.json")
         strength = [name for name, ranks in report.items() if ranks["passed"]]
         remaining = {f"G{number:02}": "unverified" for number in range(1, 21)}
-        remaining.update(G13="passed", G19="passed")
+        remaining.update(G08="passed", G13="passed", G19="passed")
         remaining["G14"] = "failed" if profile == "full" and len(strength) < len(report) else "unverified"
         dump(self.folder / "REQUIREMENTS.json", remaining)
         return {"accepted": False, "profile": profile, "completed": True,
@@ -123,7 +124,7 @@ def main():
         controls = subprocess.run(["python3", "-B", "scripts/negative_controls.py",
                                    "--expected", source, "--bundle", str(out)], cwd=ROOT, timeout=150, check=True)
         if profile == "full":
-            subprocess.run(verifier, cwd=ROOT, check=True, timeout=40)
+            return subprocess.run(verifier, cwd=ROOT, check=False, timeout=40).returncode
         return controls.returncode
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         if not (out / "ACCEPTANCE.json").exists():

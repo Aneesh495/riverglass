@@ -62,3 +62,20 @@ decision that changes under removal of the fitted weights. Each arena seed
 saves its probe results. The verifier loads those same checkpoint bytes and
 replays all of the probe cases without retraining. This is an inference and
 routing check. Return and uncertainty are measured separately in the arena.
+
+
+## Sampled equity interval coverage
+
+Use eight fixed reachability fixtures covering weighted Hold’em, a Short Deck
+flop, an Omaha Hi/Lo turn, Courchevel's first visible card, Razz with one
+exposed card per seat, a final 2–7 draw, a final split draw, and a Crazy
+Pineapple flop. Each fixture has a nondegenerate exact seat-one share and
+a frozen count of legal exact outcomes. Some fixtures pin dead cards to
+keep exact enumeration tractable. The 2–7 and weighted Hold’em shares also
+have direct combinatorial checks.
+
+Each fixture takes 48 independent seeds with 256 accepted samples per seed.
+The test requires at least 42 intervals to contain the exact result and
+the pooled sample mean to fall inside a bounded-mean interval at the combined
+sample size. These thresholds are regression criteria for the frozen workload.
+The source-bound evidence records the exact values and all 384 intervals.
