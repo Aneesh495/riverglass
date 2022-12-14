@@ -25,7 +25,7 @@
 | G03 | Passed | The [profile transition sweep](../poker/hand_test.go) checks stock and legality. Targeted fixtures cover the Stud common river, a constrained draw recycle and disjoint eligible replacements. |
 | G04 | Passed | [Fixed-limit fixtures](../poker/wager_rules_test.go) cover caps, half-wager completion and reopening, Stud bring-ins and fourth-street options. [Pot-limit size and no-limit reopening fixtures](../poker/hand_test.go) check multiway action. |
 | G05 | Passed | [Independent selection tests](../poker/rank_reference_test.go) covered 9 Omaha and Courchevel profiles, 1,000 deals each at three board widths. |
-| G06 | Unverified | [Rank encodings](../poker/rank.go), [pot awards](../poker/ledger.go). More cross-variant showdown checks remain. |
+| G06 | Passed | [Twelve pinned live showdowns](../poker/showdown_reference_test.go) check ranking and awards. Identical deals distinguish standard high from Short Deck and 2–7 from A–5. Other fixtures cover a board tie, qualifying and absent lows, Razz, Badugi, and both split draws. |
 | G07 | Passed | An [independent chip-by-chip ledger](../poker/ledger_reference_test.go) matched settlement in 61,300 configurations, including eligibility, splits, scoops, ties, refunds and odd chips. |
 | G08 | Passed | [Grouped uncertainty checks](../poker/equity_coverage_test.go) compared 384 sampled intervals against eight nondegenerate exact stages. Every interval contained its exact share. Independent Hold’em and final-draw fixtures check weighted normalization. |
 | G09 | Passed | [Paired action EV and ICM](../poker/ev.go), [analytic payout probes](../poker/icm_test.go), off-menu raises and [recycled draw histories](../poker/recycle_belief.go) use documented continuation and belief assumptions. |

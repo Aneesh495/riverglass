@@ -42,7 +42,7 @@ serve: build $(MODEL)
 variants: $(BIN)
 	$(BIN) variants
 rules-check: | build/tmp
-	RIVERGLASS_EXHAUSTIVE=1 go test -count=1 -v ./poker -run 'TestFive|TestBadugi|TestLow|TestEachProfile|TestOmaha|TestStreet|TestDraw|TestSplit|TestFolded|TestFixed|TestStud|TestLedger'
+	RIVERGLASS_EXHAUSTIVE=1 go test -count=1 -v ./poker -run 'TestFive|TestBadugi|TestLow|TestEachProfile|TestOmaha|TestStreet|TestDraw|TestSplit|TestFolded|TestFixed|TestStud|TestLedger|TestShowdown'
 equity-check: $(BIN)
 	go test -count=1 -v ./poker -run 'TestJoint|TestRepresentative|TestIncrement|TestExactFinalDraw|TestOffTree|TestICMAction|TestRecycledAction'
 	$(BIN) equity --in examples/weighted-holdem.json
