@@ -61,13 +61,19 @@ func learnedCorrection(head Head, choices []Candidate, anchor int, features Feat
 	return best
 }
 
-func rolloutHand(world *Hand, actor int, action Action, style Style, seed uint64) (*Hand, error) {
+func rolloutHand(ctx context.Context, world *Hand, actor int, action Action, style Style, seed uint64) (*Hand, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	branch := world.fork()
 	if err := branch.Apply(actor, action); err != nil {
 		return nil, err
 	}
 	coins := newRNG(seed ^ 0x949f5243)
 	for steps := 0; branch.phase != Complete; steps++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if steps >= 300 {
 			return nil, fmt.Errorf("continuation exceeded 300 actions")
 		}
@@ -80,15 +86,15 @@ func rolloutHand(world *Hand, actor int, action Action, style Style, seed uint64
 	return branch, nil
 }
 
-func comparisonReward(h *Hand, belief drawBelief, action, anchor Action, style Style, unit Chips, seeds [2]uint64) (float64, error) {
+func comparisonReward(ctx context.Context, h *Hand, belief drawBelief, action, anchor Action, style Style, unit Chips, seeds [2]uint64) (float64, error) {
 	var difference Chips
 	for _, seed := range seeds {
 		world := h.redeterminize(belief, seed)
-		proposal, err := rolloutHand(world, belief.viewer, action, style, seed)
+		proposal, err := rolloutHand(ctx, world, belief.viewer, action, style, seed)
 		if err != nil {
 			return 0, err
 		}
-		reference, err := rolloutHand(world, belief.viewer, anchor, style, seed)
+		reference, err := rolloutHand(ctx, world, belief.viewer, anchor, style, seed)
 		if err != nil {
 			return 0, err
 		}
@@ -161,7 +167,7 @@ func trainCorrections(ctx context.Context, conf TrainConfig, model Model) (Model
 							if p.Limit == FixedLimit {
 								unit *= 2
 							}
-							target, err := comparisonReward(h, belief, choices[alt].Action, choices[anchor].Action, style, unit,
+							target, err := comparisonReward(ctx, h, belief, choices[alt].Action, choices[anchor].Action, style, unit,
 								[2]uint64{rollouts.Uint64(), rollouts.Uint64()})
 							if err != nil {
 								return Model{}, fmt.Errorf("training %s hand %d: %w", p.ID, hand, err)

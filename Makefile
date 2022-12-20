@@ -44,7 +44,7 @@ variants: $(BIN)
 rules-check: | build/tmp
 	RIVERGLASS_EXHAUSTIVE=1 go test -count=1 -v ./poker -run 'TestFive|TestBadugi|TestLow|TestEachProfile|TestOmaha|TestStreet|TestDraw|TestSplit|TestFolded|TestFixed|TestStud|TestLedger|TestShowdown'
 equity-check: $(BIN)
-	go test -count=1 -v ./poker -run 'TestJoint|TestRepresentative|TestIncrement|TestExactFinalDraw|TestOffTree|TestICMAction|TestRecycledAction'
+	go test -count=1 -v ./poker -run 'TestJoint|TestRepresentative|TestIncrement|TestExactFinalDraw|TestOffTree|TestAnalysisCancellation|TestICMAction|TestRecycledAction'
 	$(BIN) equity --in examples/weighted-holdem.json
 equity-coverage: | build/tmp
 	RIVERGLASS_TRACE_EQUITY=1 go test -count=1 -v ./poker -run '^TestSampledShareCoverageAcrossFamilies$$'

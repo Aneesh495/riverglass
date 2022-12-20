@@ -206,6 +206,9 @@ func prepareEquity(s Scenario) (equityCase, error) {
 func finite(x float64) bool { return !math.IsNaN(x) && !math.IsInf(x, 0) }
 
 func Equity(ctx context.Context, scenario Scenario, options EquityOptions) (EquityResult, error) {
+	if err := ctx.Err(); err != nil {
+		return EquityResult{}, err
+	}
 	e, err := prepareEquity(scenario)
 	if err != nil {
 		return EquityResult{}, err

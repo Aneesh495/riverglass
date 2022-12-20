@@ -54,6 +54,9 @@ func (s statistic) interval() Interval {
 }
 
 func (h *Hand) ActionEV(ctx context.Context, viewer int, o EVOptions) (EVResult, error) {
+	if err := ctx.Err(); err != nil {
+		return EVResult{}, err
+	}
 	if viewer < 0 || viewer != h.actor || h.phase == Complete ||
 		o.Samples < 32 || o.Samples > 2000 || len(o.Actions)+len(o.ExtraActions) > 12 {
 		return EVResult{}, fmt.Errorf("action EV requires an acting seat, 32–2000 samples and at most 12 actions")
@@ -113,7 +116,7 @@ func (h *Hand) ActionEV(ctx context.Context, viewer int, o EVOptions) (EVResult,
 			}
 		}
 		for j, action := range o.Actions {
-			after, err := rolloutHand(world, viewer, action, o.Style, seed)
+			after, err := rolloutHand(ctx, world, viewer, action, o.Style, seed)
 			if err != nil {
 				return EVResult{}, fmt.Errorf("action %d sample %d: %w", j, i, err)
 			}
