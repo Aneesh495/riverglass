@@ -3,6 +3,7 @@ package workbench
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -131,13 +132,13 @@ func Handler(store *TableStore, site http.Handler) http.Handler {
 			return
 		}
 		defer func() { <-slots }()
+		ctx, cancel := context.WithTimeout(r.Context(), 7*time.Second)
+		defer cancel()
 		hand, err := poker.Reconstruct(input.Replay, input.Prefix)
 		if err != nil {
 			answer(w, nil, err)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 7*time.Second)
-		defer cancel()
 		result, err := hand.ActionEV(ctx, hand.Observe(-1).Actor, input.Options)
 		answer(w, result, err)
 	})
@@ -219,7 +220,14 @@ func reserve(w http.ResponseWriter, slots chan struct{}) bool {
 
 func answer(w http.ResponseWriter, value any, err error) {
 	if err != nil {
-		reply(w, 422, map[string]string{"error": err.Error()})
+		status := http.StatusUnprocessableEntity
+		switch {
+		case errors.Is(err, context.DeadlineExceeded):
+			status = http.StatusGatewayTimeout
+		case errors.Is(err, context.Canceled):
+			status = http.StatusRequestTimeout
+		}
+		reply(w, status, map[string]string{"error": err.Error()})
 		return
 	}
 	reply(w, 200, value)

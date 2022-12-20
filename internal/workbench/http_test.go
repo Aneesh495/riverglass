@@ -2,11 +2,13 @@ package workbench
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"riverglass/poker"
 )
@@ -155,4 +157,29 @@ func TestReplayActionEVAndPayoutUsesTheSelectedPrefix(t *testing.T) {
 	}
 	request["prefix"] = 1
 	exchange(t, handler, "POST", "/api/replay/ev", "", request, 422, nil)
+}
+
+func TestAnalysisDeadlineAndRetry(t *testing.T) {
+	store, err := NewTableStore(nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := Handler(store, http.NotFoundHandler())
+	raw := []byte(`{"scenario":{"profile":"holdem-nl","board":["2c","4h","6s","8c","Td"],"seats":[{"range":[{"cards":["As","Ah"],"weight":1}]},{"range":[{"cards":["Ks","Kh"],"weight":1}]}]},"options":{"budget":100,"seed":"3"}}`)
+	expired, cancel := context.WithDeadline(context.Background(), time.Unix(1, 0))
+	defer cancel()
+	req := httptest.NewRequestWithContext(expired, "POST", "/api/equity", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+	if res.Code != http.StatusGatewayTimeout || !strings.Contains(res.Body.String(), "deadline exceeded") {
+		t.Fatalf("deadline returned %d: %s", res.Code, res.Body.String())
+	}
+	retry := httptest.NewRequest("POST", "/api/equity", bytes.NewReader(raw))
+	retry.Header.Set("Content-Type", "application/json")
+	res = httptest.NewRecorder()
+	handler.ServeHTTP(res, retry)
+	if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"deals":1`) {
+		t.Fatalf("retry returned %d: %s", res.Code, res.Body.String())
+	}
 }

@@ -94,6 +94,7 @@ function setupFields(): void {
 }
 
 function deactivate(): void {
+  if (element<HTMLSelectElement>("ev-position").value === "table") clearActionComparison();
   localStorage.removeItem("riverglass-room-v1");
   credential = undefined;
   room = undefined;
@@ -181,8 +182,11 @@ function eventText(e: EventRow): string {
 }
 
 function moveLabel(action: Action): string {
-  return action.move[0].toUpperCase() + action.move.slice(1) + (action.to === undefined ? "" : " to " + action.to)
-    + (action.move === "discard" ? " " + (action.indices?.length ?? 0) : "");
+  if (action.move === "discard") {
+    const indices = action.indices ?? [];
+    return indices.length ? "Discard cards " + indices.map(i => i + 1).join(", ") : "Stand pat";
+  }
+  return action.move[0].toUpperCase() + action.move.slice(1) + (action.to === undefined ? "" : " to " + action.to);
 }
 
 function renderSettlements(v: View, target: HTMLElement): void {
@@ -212,6 +216,7 @@ function renderClock(): void {
 
 function renderTable(focus = false): void {
   if (!room) return;
+  if (element<HTMLSelectElement>("ev-position").value === "table") clearActionComparison();
   const r = room, v = r.view;
   receivedRoomAt = performance.now();
   renderClock();
@@ -471,6 +476,7 @@ element<HTMLFormElement>("equity-form").addEventListener("submit", async event =
   try {
     const samples = data.get("method") === "exact" ? 0 : Number(data.get("samples"));
     const r = await request<Equity>("/api/equity", { scenario, options: { samples, budget: Math.max(250000, 10 * samples), seed: "539" } }, controller.signal);
+    if (activeRequest !== controller) return;
     target.replaceChildren(make("p", (r.exact ? "Exact" : "Sampled") + " · " + r.deals.toLocaleString() + " deals"));
     target.append(make("p", r.policy + " · " + r.attempts.toLocaleString() + " attempts", "muted"));
     const metrics = make("div", "", "metrics");
@@ -497,9 +503,17 @@ element<HTMLFormElement>("equity-form").addEventListener("submit", async event =
 });
 
 element("cancel-equity").addEventListener("click", () => activeRequest?.abort());
+function clearActionComparison(): void {
+  activeEV?.abort();
+  activeEV = undefined;
+  element("cancel-ev").hidden = true;
+  element("ev-result").replaceChildren();
+}
+
 function prepareReplayAnalysis(replay?: Replay): void {
-  analysisReplay = replay;
   const position = element<HTMLSelectElement>("ev-position");
+  if (position.value === "replay" && analysisReplay !== replay) clearActionComparison();
+  analysisReplay = replay;
   position.options[1].disabled = !replay;
   if (!replay && position.value === "replay") position.value = "table";
   element("analyze-replay").hidden = !replay;
@@ -509,14 +523,17 @@ element("analyze-replay").addEventListener("click", () => {
   if (!analysisReplay) return;
   bindTab("equity");
   const position = element<HTMLSelectElement>("ev-position");
+  if (position.value !== "replay") clearActionComparison();
   position.value = "replay";
   position.focus();
 });
 
+element("ev-position").addEventListener("change", clearActionComparison);
 element("cancel-ev").addEventListener("click", () => activeEV?.abort());
 element<HTMLFormElement>("ev-form").addEventListener("submit", async event => {
   event.preventDefault();
   const target = element("ev-result");
+  clearActionComparison();
   const fields = new FormData(event.currentTarget as HTMLFormElement);
   const fromReplay = fields.get("position") === "replay";
   if (fromReplay ? !analysisReplay : !room) {
@@ -529,11 +546,21 @@ element<HTMLFormElement>("ev-form").addEventListener("submit", async event => {
     target.replaceChildren(make("p", "Enter finite, nonnegative prizes, largest first."));
     return;
   }
-  activeEV?.abort();
+  const extraActions: Action[] = [];
+  const amount = fields.get("raiseTo");
+  if (amount) extraActions.push({ move: "raise", to: Number(amount) });
+  const discard = String(fields.get("discardPositions") ?? "").trim();
+  if (discard) {
+    try {
+      const indices = numbers(discard, "Extra draw choice").map(n => n - 1).sort((a, b) => a - b);
+      extraActions.push({ move: "discard", indices });
+    } catch (error) {
+      target.replaceChildren(make("p", (error as Error).message, "muted"));
+      return;
+    }
+  }
   const controller = new AbortController();
   activeEV = controller;
-  const amount = fields.get("raiseTo");
-  const extraActions = amount ? [{ move: "raise", to: Number(amount) }] : [];
   const options = { samples: Number(fields.get("samples")), seed: "71031", style: fields.get("style"), actions: [], prizes, extraActions };
   const replay = fromReplay ? analysisReplay : undefined;
   const liveId = room?.id;

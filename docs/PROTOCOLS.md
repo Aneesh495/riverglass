@@ -86,3 +86,19 @@ on that street.
 The engine uses the same action legality checks as live play. Validation
 reports the first rejected decision and seat. Valid prefixes can be played
 forward, compared in Equity or reopened in Replay.
+
+## Compare an off-menu action
+
+Use Extra raise to for an exact legal wager or Extra draw choice for one-based
+discard positions. Draw results identify each discarded card by its position.
+Changing the position clears its old action values.
+
+In the pinned river test, the menu bet of 2 earns 6 incremental chips
+and a custom bet of 12 earns 16 with a royal flush and a check/call
+continuation. The branches reuse sampled worlds. The 10-chip difference
+measures an omitted action for that position and continuation only.
+
+Exact equity reports work-budget exhaustion and directs multiple remaining
+draws to sampled equity. Canceling analysis stops its rollouts without
+committing an action. An expired HTTP analysis returns a timeout and
+leaves the room available for retry. [Executable checks](../poker/approximation_test.go)
