@@ -11,7 +11,12 @@ def usage(root):
     links = set()
     for directory, _, names in os.walk(root, followlinks=False):
         for name in names:
-            entry = pathlib.Path(directory, name).lstat()
+            try:
+                entry = pathlib.Path(directory, name).lstat()
+            except FileNotFoundError:
+                # Room and build writers can rename a temporary file after
+                # the directory listing has been read.
+                continue
             if (entry.st_dev, entry.st_ino) in links:
                 continue
             links.add((entry.st_dev, entry.st_ino))
