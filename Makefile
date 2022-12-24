@@ -29,6 +29,7 @@ $(BIN): $(GO_SOURCES) go.mod | build/tmp
 	go build -o $@ ./cmd/riverglass
 test: | build/tmp
 	go test ./...
+	python3 -B scripts/test_storage.py
 vet: | build/tmp
 	go vet ./...
 web:
