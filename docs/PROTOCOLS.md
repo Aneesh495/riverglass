@@ -102,3 +102,24 @@ Exact equity reports work-budget exhaustion and directs multiple remaining
 draws to sampled equity. Canceling analysis stops its rollouts without
 committing an action. An expired HTTP analysis returns a timeout and
 leaves the room available for retry. [Executable checks](../poker/approximation_test.go)
+
+## Verify the browser workbench
+
+The browser test uses Playwright and Chromium. It starts Riverglass with
+isolated room snapshots and a 50-hand learned checkpoint per profile.
+Set `RIVERGLASS_CHROMIUM` to an installed Chromium or Chrome executable
+to reuse it.
+
+```sh
+npm install --prefix build/browser-tools --cache build/browser-tools/npm-cache --no-save --package-lock=false playwright@1.62.1
+export NODE_PATH="$PWD/build/browser-tools/node_modules"
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/build/browser-tools/browsers"
+build/browser-tools/node_modules/.bin/playwright install --only-shell chromium
+make browser-smoke
+```
+
+The suite covers every profile in both modes, editor action comparisons,
+private rooms, replay export, and the manual analyzer at desktop and phone
+widths. It writes the source identity, executable digest, trace and two
+screenshots to `build/browser-evidence/`. GitHub Actions saves these as the
+`browser-verification` artifact. [Browser scenarios](../scripts/smoke_browser.cjs)
