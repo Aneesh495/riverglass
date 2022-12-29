@@ -22,8 +22,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Set up TypeScript
-        run: npm install --prefix build/tools --no-save --package-lock=false typescript@5.9.3
+      - name: Set up TypeScript and Playwright
+        run: npm install --prefix build/tools --no-save --package-lock=false typescript@5.9.3 playwright@1.62.1
       - name: Compile and test
         run: |
           export PATH="$PWD/build/tools/node_modules/.bin:$PATH"
@@ -37,3 +37,20 @@ jobs:
           export PATH="$PWD/build/tools/node_modules/.bin:$PATH"
           make acceptance RUN_ID=ci-diagnostic PROFILE=diagnostic
           make verify EVIDENCE=evidence/ci-diagnostic
+      - name: Verify the browser workbench
+        run: |
+          export PATH="$PWD/build/tools/node_modules/.bin:$PATH"
+          export NODE_PATH="$PWD/build/tools/node_modules"
+          if browser="$(command -v google-chrome)"; then
+            export RIVERGLASS_CHROMIUM="$browser"
+          else
+            export PLAYWRIGHT_BROWSERS_PATH="$PWD/build/tools/browsers"
+            playwright install --with-deps --only-shell chromium
+          fi
+          make browser-smoke
+      - name: Upload browser verification evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-verification
+          path: build/browser-evidence/
+          if-no-files-found: error
