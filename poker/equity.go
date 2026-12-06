@@ -295,32 +295,28 @@ func (e equityCase) exact(hands []Cards, used cardMask, seat int, weight float64
 		if n == 0 {
 			return run(group+1, unavailable)
 		}
-		var failure error
 		available := make(Cards, 0, len(pool))
 		for _, c := range pool {
 			if !unavailable.contains(c) {
 				available = append(available, c)
 			}
 		}
-		choose(available, n, func(cards Cards) {
-			if failure != nil {
-				return
-			}
+		return chooseUntilError(available, n, func(cards Cards) error {
 			subset, _ := maskOf(e.profile.MinRank, cards)
 			if group < len(boardWidths) {
 				size := len(board)
 				board = append(board, cards...)
-				failure = run(group+1, unavailable|subset)
+				err := run(group+1, unavailable|subset)
 				board = board[:size]
-				return
+				return err
 			}
 			i := group - len(boardWidths)
 			size := len(current[i])
 			current[i] = append(current[i], cards...)
-			failure = run(group+1, unavailable|subset)
+			err := run(group+1, unavailable|subset)
 			current[i] = current[i][:size]
+			return err
 		})
-		return failure
 	}
 	return run(0, 0)
 }
