@@ -113,17 +113,27 @@ func maskOf(minRank int, groups ...Cards) (cardMask, error) {
 func (m cardMask) contains(c Card) bool { return m&(1<<c) != 0 }
 
 func choose(input Cards, count int, visit func(Cards)) {
+	chooseUntilError(input, count, func(cards Cards) error {
+		visit(cards)
+		return nil
+	})
+}
+
+// chooseUntilError stops walking the tree as soon as a visitor fails.
+func chooseUntilError(input Cards, count int, visit func(Cards) error) error {
 	var buf [7]Card
-	var walk func(int, int)
-	walk = func(depth, offset int) {
+	var walk func(int, int) error
+	walk = func(depth, offset int) error {
 		if depth == count {
-			visit(buf[:count])
-			return
+			return visit(buf[:count])
 		}
 		for i := offset; i <= len(input)-(count-depth); i++ {
 			buf[depth] = input[i]
-			walk(depth+1, i+1)
+			if err := walk(depth+1, i+1); err != nil {
+				return err
+			}
 		}
+		return nil
 	}
-	walk(0, 0)
+	return walk(0, 0)
 }

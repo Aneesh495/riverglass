@@ -58,11 +58,7 @@ func (e equityCase) exactFinalDraw(hands []Cards, stub Cards, weight float64, co
 		if count[seat] == 0 {
 			return walk(seat+1, left)
 		}
-		var failure error
-		choose(left, count[seat], func(dealt Cards) {
-			if failure != nil {
-				return
-			}
+		return chooseUntilError(left, count[seat], func(dealt Cards) error {
 			var played cardMask
 			for _, card := range dealt {
 				played |= 1 << card
@@ -75,10 +71,10 @@ func (e equityCase) exactFinalDraw(hands []Cards, stub Cards, weight float64, co
 			}
 			length := len(kept[seat])
 			kept[seat] = append(kept[seat], dealt...)
-			failure = walk(seat+1, rest)
+			err := walk(seat+1, rest)
 			kept[seat] = kept[seat][:length]
+			return err
 		})
-		return failure
 	}
 	return walk(0, stub)
 }
