@@ -24,11 +24,16 @@ func main() {
 	}
 }
 
+const usage = "usage: riverglass variants|train|probe-model|arena|equity|replay|solve-small|demo|serve"
+
 func run(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: riverglass variants|train|probe-model|arena|equity|replay|solve-small|demo|serve")
+		return errors.New(usage)
 	}
 	switch args[0] {
+	case "help", "-h", "--help":
+		_, err := fmt.Fprintln(os.Stdout, usage)
+		return err
 	case "variants":
 		return printJSON(struct {
 			Profiles  []poker.Profile  `json:"profiles"`
