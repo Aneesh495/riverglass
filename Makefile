@@ -36,8 +36,14 @@ web:
 	tsc -p web/tsconfig.json
 	cp web/index.html web/style.css web/dist/
 smoke: build
+	$(BIN) --help
+	$(BIN) equity --help
+	! $(BIN) equity --not-a-real-option
 	python3 -B scripts/smoke_http.py
 browser-smoke: build
+	$(BIN) --help
+	$(BIN) equity --help
+	! $(BIN) equity --not-a-real-option
 	python3 -B scripts/smoke_browser.py
 data: variants
 serve: build $(MODEL)
