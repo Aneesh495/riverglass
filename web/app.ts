@@ -56,8 +56,18 @@ async function request<T>(path: string, body?: unknown, signal?: AbortSignal): P
   }
   const response = await fetch(path, { method: body === undefined ? "GET" : "POST", headers,
     body: body === undefined ? undefined : JSON.stringify(body), signal });
-  const value = await response.json();
-  if (!response.ok) throw new Error(value.error ?? "Request failed");
+  const httpError = `Request failed (HTTP ${response.status})`;
+  let value: unknown;
+  try {
+    value = await response.json();
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw new Error(response.ok ? "Unexpected response from the server" : httpError);
+  }
+  if (!response.ok) {
+    const message = value && typeof value === "object" && "error" in value ? value.error : undefined;
+    throw new Error(typeof message === "string" && message.trim() ? message : httpError);
+  }
   return value as T;
 }
 

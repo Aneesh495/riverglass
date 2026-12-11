@@ -147,6 +147,13 @@ async function screenshot(page, name) {
 async function manualAnalyzer(page) {
   const start = page.getByRole("button", { name: "Calculate equity" });
   assert.equal(await page.locator("#ev-result").textContent(), "", "a new position must clear old action values");
+  await setEquity(page, await equityFixture("weighted-holdem"), "exact");
+  await page.route("**/api/equity", route => route.fulfill({
+    status: 502, contentType: "text/html", body: "<h1>Bad Gateway</h1>",
+  }), { times: 1 });
+  await start.click();
+  await page.locator("#equity-result").getByText("Request failed (HTTP 502)", { exact: true }).waitFor();
+
   for (const [name, text] of [
     ["weighted-holdem", "Seat 1 · 90.9%"],
     ["stud-river", "Seat 1 · 100.0%"],
