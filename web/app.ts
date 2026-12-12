@@ -338,14 +338,18 @@ function renderControls(): void {
 
 async function mutate(command: string, action?: Action): Promise<void> {
   if (!room || busy) return;
+  const target = room;
   busy = true;
   try {
-    const next = await request<Room>("/api/rooms/" + room.id, { version: room.version, command, action: action ?? { move: "" } });
+    const next = await request<Room>("/api/rooms/" + target.id, { version: target.version, command, action: action ?? { move: "" } });
+    if (room?.id !== target.id) return;
     selected = new Set();
     next.invites = room.invites;
     room = next;
     renderTable(true);
-  } catch (error) { failure(error); }
+  } catch (error) {
+    if (room?.id === target.id) failure(error);
+  }
   finally { busy = false; }
 }
 
