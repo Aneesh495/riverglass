@@ -223,6 +223,34 @@ async function manualAnalyzer(page) {
   await page.setViewportSize(desktop);
 }
 
+async function leaveDuringAction(page) {
+  const room = await open(page, "holdem-nl", "editor");
+  const notice = await page.locator("#notice").textContent();
+  let started, release;
+  const intercepted = new Promise(resolve => { started = resolve; });
+  const delayed = new Promise(resolve => { release = resolve; });
+  const routePath = "**/api/rooms/" + room.id;
+  await page.route(routePath, async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    started();
+    await delayed;
+    await route.fulfill({ status: 502, json: { error: "Obsolete table action" } });
+  }, { times: 1 });
+  const oldResponse = page.waitForResponse(r =>
+    new URL(r.url()).pathname === "/api/rooms/" + room.id && r.request().method() === "POST");
+  await action(page, /^(Check|Call [0-9]+)$/).click();
+  await intercepted;
+  await page.getByRole("button", { name: "New table", exact: true }).click();
+  await page.locator("#lobby").waitFor();
+  release();
+  await (await oldResponse).finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await page.locator("#notice").textContent(), notice, "old table response changed the new lobby");
+  const replacement = await open(page, "holdem-nl", "editor");
+  assert.notEqual(replacement.id, room.id);
+  results.scenarios.push({ name: "leave-during-action", oldRoomResponseIgnored: true });
+}
+
 async function privateRoom(browser, host) {
   let room = await open(host, "holdem-nl", "play", { seats: 3, humans: 2 });
   assert.equal(room.view.viewer, 0);
@@ -274,6 +302,7 @@ async function main() {
     const profiles = await picker.evaluateAll(options => options.map(option => option.value));
     assert.equal(profiles.length, 27);
     await profileMatrix(page, profiles);
+    await leaveDuringAction(page);
     await manualAnalyzer(page);
     await privateRoom(browser, page);
     assert.deepEqual(errors, []);
