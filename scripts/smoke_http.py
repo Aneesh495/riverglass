@@ -1,6 +1,7 @@
 import contextlib
 import http.client
 import json
+import os
 import pathlib
 import select
 import subprocess
@@ -136,12 +137,25 @@ def server(engine, rooms, model="", web="web/dist"):
            "--rooms", rooms, "--model", model, "--web", web]
     with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
         try:
-            readable, _, _ = select.select([process.stdout], [], [], 8)
-            line = process.stdout.readline() if readable else ""
-            prefix = "Riverglass listening at http://127.0.0.1:"
-            if not line.startswith(prefix):
-                raise RuntimeError(f"test server did not listen on loopback: {line!r}")
-            yield int(line.removeprefix(prefix))
+            deadline = time.monotonic() + 8
+            banner = bytearray()
+            while b"\n" not in banner and len(banner) < 128:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                readable, _, _ = select.select([process.stdout], [], [], remaining)
+                if not readable:
+                    break
+                chunk = os.read(process.stdout.fileno(), 128 - len(banner))
+                if not chunk:
+                    break
+                banner.extend(chunk)
+            line, newline, _ = banner.partition(b"\n")
+            prefix = b"Riverglass listening at http://127.0.0.1:"
+            port = line.removeprefix(prefix)
+            if not newline or not line.startswith(prefix) or not port.isdigit() or not 0 < int(port) < 65536:
+                raise RuntimeError(f"test server did not listen on loopback: {bytes(line)!r}")
+            yield int(port)
         finally:
             if process.poll() is None:
                 process.terminate()

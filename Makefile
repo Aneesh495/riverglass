@@ -30,6 +30,7 @@ $(BIN): $(GO_SOURCES) go.mod | build/tmp
 test: | build/tmp
 	go test ./...
 	python3 -B scripts/test_storage.py
+	python3 -B scripts/test_smoke_server.py
 vet: | build/tmp
 	go vet ./...
 web:
