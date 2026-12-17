@@ -1,6 +1,7 @@
 import os
 import pathlib
 import shutil
+import stat
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -9,13 +10,16 @@ PROJECT_CEILING = 5_000_000_000
 def usage(root):
     total = 0
     links = set()
-    for directory, _, names in os.walk(root, followlinks=False):
-        for name in names:
+    for directory, dirs, names in os.walk(root, followlinks=False):
+        for name in names + dirs:
             try:
                 entry = pathlib.Path(directory, name).lstat()
             except FileNotFoundError:
                 # Room and build writers can rename a temporary file after
                 # the directory listing has been read.
+                continue
+            # Directory symlinks appear in dirs, although os.walk does not visit them.
+            if stat.S_ISDIR(entry.st_mode):
                 continue
             if (entry.st_dev, entry.st_ino) in links:
                 continue

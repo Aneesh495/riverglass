@@ -27,6 +27,20 @@ class StorageUsageTest(unittest.TestCase):
             with patch.object(storage.os, "walk", enumerate_then_remove):
                 self.assertEqual(storage.usage(root), max(stat.st_size, stat.st_blocks * 512))
 
+    def test_counts_symlinks_by_their_own_size_without_following_targets(self):
+        with tempfile.TemporaryDirectory() as path, tempfile.TemporaryDirectory() as outside:
+            root = pathlib.Path(path)
+            target = pathlib.Path(outside)
+            (target / "payload").write_bytes(b"x" * 4096)
+            file_link = root / "file-link"
+            dir_link = root / "directory-link"
+            file_link.symlink_to(target / "payload")
+            dir_link.symlink_to(target, target_is_directory=True)
+            sizes = [entry.lstat() for entry in (file_link, dir_link)]
+            self.assertEqual(storage.usage(root), sum(
+                max(info.st_size, info.st_blocks * 512) for info in sizes
+            ))
+
 
 if __name__ == "__main__":
     unittest.main()
