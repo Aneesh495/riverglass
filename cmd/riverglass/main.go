@@ -90,6 +90,9 @@ func run(ctx context.Context, args []string) error {
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
 		}
+		if *input == "" {
+			return errors.New("equity requires --in <scenario JSON>")
+		}
 		var scenario poker.Scenario
 		if err := artifact.ReadJSON(*input, &scenario); err != nil {
 			return err
@@ -106,6 +109,9 @@ func run(ctx context.Context, args []string) error {
 		viewer := fs.Int("seat", 0, "viewing seat, -1 for spectator")
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
+		}
+		if *input == "" {
+			return errors.New("replay requires --in <replay JSON>")
 		}
 		var replay poker.Replay
 		if err := artifact.ReadJSON(*input, &replay); err != nil {
