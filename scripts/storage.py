@@ -7,10 +7,13 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PROJECT_CEILING = 5_000_000_000
 
+def _raise_scan_error(error):
+    raise error
+
 def usage(root):
     total = 0
     links = set()
-    for directory, dirs, names in os.walk(root, followlinks=False):
+    for directory, dirs, names in os.walk(root, followlinks=False, onerror=_raise_scan_error):
         for name in names + dirs:
             try:
                 entry = pathlib.Path(directory, name).lstat()
@@ -32,8 +35,13 @@ if __name__ == "__main__":
     if growth < 0:
         raise SystemExit("expected a nonnegative growth bound")
     root = pathlib.Path(os.environ.get("RIVERGLASS_STORAGE_ROOT", ROOT)).resolve()
-    project = usage(root)
-    disk = shutil.disk_usage(root)
+    if not root.is_dir():
+        raise SystemExit(f"storage root must be a directory: {root}")
+    try:
+        project = usage(root)
+        disk = shutil.disk_usage(root)
+    except OSError as error:
+        raise SystemExit(f"storage scan failed: {error}") from None
     print(f"project={project} device_used={disk.used} device_free={disk.free} growth_bound={growth}")
     if project + growth > PROJECT_CEILING:
         raise SystemExit("project storage ceiling reached")

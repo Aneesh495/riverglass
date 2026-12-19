@@ -1,5 +1,7 @@
 import os
 import pathlib
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -26,6 +28,29 @@ class StorageUsageTest(unittest.TestCase):
             stat = stable.stat()
             with patch.object(storage.os, "walk", enumerate_then_remove):
                 self.assertEqual(storage.usage(root), max(stat.st_size, stat.st_blocks * 512))
+
+    def test_cli_rejects_a_non_directory_storage_root(self):
+        with tempfile.TemporaryDirectory() as path:
+            root = pathlib.Path(path) / "snapshot.json"
+            root.write_text("{}")
+            result = subprocess.run(
+                [sys.executable, storage.__file__],
+                env={**os.environ, "RIVERGLASS_STORAGE_ROOT": str(root)},
+                capture_output=True, text=True, timeout=10,
+            )
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("storage root must be a directory", result.stderr)
+            self.assertEqual(result.stdout, "")
+
+    def test_scan_io_error_is_not_an_empty_project(self):
+        with tempfile.TemporaryDirectory() as path:
+            def fail_scan(*args, onerror=None, **kwargs):
+                if onerror:
+                    onerror(PermissionError("cannot read storage directory"))
+                return iter(())
+            with patch.object(storage.os, "walk", fail_scan):
+                with self.assertRaisesRegex(PermissionError, "cannot read storage directory"):
+                    storage.usage(path)
 
     def test_counts_symlinks_by_their_own_size_without_following_targets(self):
         with tempfile.TemporaryDirectory() as path, tempfile.TemporaryDirectory() as outside:
