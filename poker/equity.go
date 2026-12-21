@@ -173,9 +173,6 @@ func prepareEquity(s Scenario) (equityCase, error) {
 			if !(hand.Weight > 0) || !finite(hand.Weight) {
 				return equityCase{}, fmt.Errorf("seat %d range weights must be positive and finite", i)
 			}
-			largest = max(largest, hand.Weight)
-		}
-		for _, hand := range seat.Range {
 			if len(hand.Cards) != size {
 				return equityCase{}, fmt.Errorf("seat %d requires %d private cards", i, size)
 			}
@@ -186,15 +183,19 @@ func prepareEquity(s Scenario) (equityCase, error) {
 			if mask&e.known != 0 {
 				continue
 			}
-			weight := hand.Weight / largest
+			largest = max(largest, hand.Weight)
+			e.ranges[i] = append(e.ranges[i], weightedChoice{hand.Cards, mask, hand.Weight})
+		}
+		if len(e.ranges[i]) == 0 {
+			return equityCase{}, fmt.Errorf("all range entries for seat %d are blocked", i)
+		}
+		for j, choice := range e.ranges[i] {
+			weight := choice.p / largest
 			if weight < 1e-12 {
 				return equityCase{}, fmt.Errorf("seat %d weight ratio exceeds supported precision", i)
 			}
+			e.ranges[i][j].p = weight
 			mass += weight
-			e.ranges[i] = append(e.ranges[i], weightedChoice{hand.Cards, mask, weight})
-		}
-		if mass == 0 {
-			return equityCase{}, fmt.Errorf("all range entries for seat %d are blocked", i)
 		}
 		for j := range e.ranges[i] {
 			e.ranges[i][j].p /= mass
