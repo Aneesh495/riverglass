@@ -90,6 +90,9 @@ func run(ctx context.Context, args []string) error {
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
 		}
+		if fs.NArg() != 0 {
+			return fmt.Errorf("%s: unexpected argument %q", args[0], fs.Arg(0))
+		}
 		if *input == "" {
 			return errors.New("equity requires --in <scenario JSON>")
 		}
@@ -109,6 +112,9 @@ func run(ctx context.Context, args []string) error {
 		viewer := fs.Int("seat", 0, "viewing seat, -1 for spectator")
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
+		}
+		if fs.NArg() != 0 {
+			return fmt.Errorf("%s: unexpected argument %q", args[0], fs.Arg(0))
 		}
 		if *input == "" {
 			return errors.New("replay requires --in <replay JSON>")
