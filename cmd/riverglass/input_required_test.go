@@ -24,6 +24,21 @@ func TestEquityAndReplayRequireInputFile(t *testing.T) {
 	}
 }
 
+func TestFileCommandsRejectIgnoredArguments(t *testing.T) {
+	for _, tc := range []struct {
+		command string
+		path    string
+	}{
+		{"equity", "../../examples/weighted-holdem.json"},
+		{"replay", "not-read.json"},
+	} {
+		err := run(context.Background(), []string{tc.command, "--in", tc.path, "stray"})
+		if err == nil || !strings.Contains(err.Error(), "unexpected argument") {
+			t.Fatalf("%s ignored a stray argument or attempted file I/O: %v", tc.command, err)
+		}
+	}
+}
+
 func TestEquityStillReadsScenarioFile(t *testing.T) {
 	if err := run(context.Background(), []string{"equity", "--in", "../../examples/weighted-holdem.json"}); err != nil {
 		t.Fatalf("equity with a valid scenario failed: %v", err)
