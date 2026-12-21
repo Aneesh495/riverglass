@@ -83,3 +83,26 @@ func TestSampledShareCoverageAcrossFamilies(t *testing.T) {
 		})
 	}
 }
+
+func TestBlockedHandsDoNotSetRangePrecision(t *testing.T) {
+	s := Scenario{
+		Profile: "holdem-nl",
+		Board:   cards("2c 4h 6s 8c Td"),
+		Seats: []RangeSeat{
+			{Range: []WeightedHand{
+				{Cards: cards("2c Ac"), Weight: 1e200},
+				{Cards: cards("As Ah"), Weight: 1},
+			}},
+			{Range: []WeightedHand{
+				{Cards: cards("Ks Kh"), Weight: 1},
+			}},
+		},
+	}
+	result, err := Equity(context.Background(), s, EquityOptions{Budget: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.Exact || result.Deals != 1 || result.Seats[0].Share.Mean != 1 {
+		t.Fatalf("unexpected single legal combination: %+v", result)
+	}
+}
