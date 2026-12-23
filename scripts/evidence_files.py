@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 import pathlib
 
 SCHEMA = "riverglass-evidence-2"
@@ -18,12 +19,29 @@ def reject_constant(value):
     raise ValueError(f"nonfinite JSON number {value}")
 
 
+def finite_float(text):
+    number = float(text)
+    if not math.isfinite(number):
+        reject_constant(text)
+    return number
+
+
+def unique_fields(pairs):
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError(f"duplicate evidence field {key!r}")
+        fields[key] = value
+    return fields
+
+
 def decode(text):
-    return json.loads(text, parse_constant=reject_constant)
+    return json.loads(text, parse_constant=reject_constant,
+                      parse_float=finite_float, object_pairs_hook=unique_fields)
 
 
 def read(path):
-    if path.is_symlink() or path.stat().st_size > 8_000_000:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 8_000_000:
         raise ValueError(f"unsupported evidence input {path.name}")
     return decode(path.read_text())
 
