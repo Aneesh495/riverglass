@@ -1,8 +1,9 @@
 import pathlib
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from evidence_files import decode, read
+from evidence_files import decode, read, dump
 
 
 class EvidenceInputTests(unittest.TestCase):
@@ -19,6 +20,22 @@ class EvidenceInputTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as path:
             with self.assertRaisesRegex(ValueError, "unsupported evidence input"):
                 read(pathlib.Path(path))
+
+    def test_evidence_dump_leaves_previous_receipt_if_replacement_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=pathlib.Path(directory)
+            target=root/"receipt.json"
+            dump(target,{"earlier":1})
+            target.chmod(0o600)
+            before=target.read_bytes()
+            with patch.object(pathlib.Path,"replace",side_effect=OSError("simulated replacement failure")):
+                with self.assertRaisesRegex(OSError,"replacement failure"):
+                    dump(target,{"later":2})
+            self.assertEqual(target.read_bytes(),before)
+            self.assertEqual(sorted(p.name for p in root.iterdir()),["receipt.json"])
+            dump(target,{"later":2})
+            self.assertEqual(read(target),{"later":2})
+            self.assertEqual(target.stat().st_mode & 0o777,0o600)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,9 @@ import hashlib
 import json
 import math
 import pathlib
+import os
+import tempfile
+import stat
 
 SCHEMA = "riverglass-evidence-2"
 PROFILE_SETTINGS = {
@@ -12,7 +15,22 @@ SEEDS = (1301, 1307, 1319)
 
 
 def dump(path, data):
-    path.write_text(json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n")
+    payload = (json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+    if path.is_symlink():
+        raise ValueError("unsupported evidence output symlink")
+    mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o600
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=path.name + ".", suffix=".tmp", delete=False) as out:
+            temporary = pathlib.Path(out.name)
+            out.write(payload)
+            out.flush()
+            os.fsync(out.fileno())
+        os.chmod(temporary, mode)
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def reject_constant(value):
