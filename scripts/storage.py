@@ -31,7 +31,14 @@ def usage(root):
     return total
 
 if __name__ == "__main__":
-    growth = int(sys.argv[1]) if len(sys.argv) > 1 else 0
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print("Usage: storage.py [GROWTH_BOUND]")
+        print("Report project storage usage and the device free space.")
+        raise SystemExit(0)
+    try:
+        growth = int(sys.argv[1]) if len(sys.argv) > 1 else 0
+    except ValueError:
+        raise SystemExit("expected a nonnegative growth bound")
     if growth < 0:
         raise SystemExit("expected a nonnegative growth bound")
     root = pathlib.Path(os.environ.get("RIVERGLASS_STORAGE_ROOT", ROOT)).resolve()
